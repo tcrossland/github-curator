@@ -8,6 +8,7 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 |---|---|---|---|---|
 | [Clones without CI](#clones-without-ci) | 0.11.0 | Traffic | M | todo |
 | [Release downloads](#release-downloads) | 0.11.0 | Traffic | M | todo |
+| [`person` on claude.ai](#person-on-claudeai) | 0.11.0 | Check | S | todo |
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | Later | Route | S | todo |
 | [Links between the pages](#links-between-the-pages) | Later | Pages | M | todo |
 | [Launch drafts](#launch-drafts) | Later | New skill | M | todo |
@@ -39,6 +40,12 @@ Views and clones miss a project people install from its releases. `releases` giv
 It's one call per repo, or more for a repo with over 100 releases, and these count against the rate limit too. The count covers assets uploaded to a release, not the source archives GitHub generates (**unverified**). Whether `releases` answers on claude.ai for an attached repo is **unverified**.
 
 **Done when** the document stores each release's asset totals, the page charts downloads between snapshots with a repo's first snapshot as its baseline, the page's `traffic-page` version is raised, and a test covers the totals with a stand-in `gh`.
+
+#### `person` on claude.ai
+
+`person` has run only in Claude Code. On claude.ai it relies on three routes no chat has tried for someone else's account: repository search for another user's repos, the profile page and a fork's page by WebFetch, and the git route for who maintains a repo (`docs/github-facts.md` marks the search **unverified**). A chat prompt for the user to paste: run `/github-curator:person gerrymanoim`, print the HTTP status of the search and of `users/gerrymanoim`, and paste the git route's output for `gerrymanoim/exchange_calendars`.
+
+**Done when** the facts table records what each route gave on claude.ai, and the skill's steps match it.
 
 ## Later
 
