@@ -16,6 +16,12 @@ scripts/package.sh
 
 It validates the manifest when the `claude` CLI is installed, and writes `dist/github-curator-VERSION.zip`, holding only the manifest, the skills, the README, the changelog and the licence.
 
+The same release commit sets the `ref` in `.claude-plugin/marketplace.json` to `vVERSION`. Once it's on `main` on GitHub, push that tag on it, and the Release workflow publishes the GitHub release with the zip and the version's changelog entry:
+
+```sh
+git tag vVERSION SHA && git push origin vVERSION
+```
+
 To try changes before a release, build a test zip with a pre-release version, which goes only into the zip's manifest:
 
 ```sh

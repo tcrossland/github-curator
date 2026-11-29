@@ -342,3 +342,7 @@ The changelog ships because a user on claude.ai gets only the zip, and the commi
 ### A marketplace pinned to the release
 
 Claude Code installs the plugin from `.claude-plugin/marketplace.json` in this repo. Its one entry is a `github` source naming this repo at the latest release's tag, not `"source": "./"`, which would serve `main`. `main` carries changes between releases, and a marketplace install should match the zip on claude.ai. So the release commit moves the `ref` to the new tag, and the zip leaves the file out, since claude.ai takes the plugin alone.
+
+### The release is published from the tag
+
+Pushing a `vX.Y.Z` tag runs the Release workflow, which publishes the GitHub release, so the zip on it is built from the tagged commit on a clean checkout rather than from whatever a working folder holds. Before it publishes, `scripts/release_notes.py` checks that the tag, `plugin.json`'s version and the marketplace's `ref` agree and that the changelog has the version's entry, since a marketplace `ref` naming a tag with no release behind it would break installs. The tests run again on the tagged commit. The behaviour evals and `claude plugin validate` need a Claude sign-in, so they stay local and run before the tag, and claude.ai takes the zip only by upload, so that step is still the user's.
