@@ -67,7 +67,7 @@ Never fill the page with data: everything it shows comes from its database.
 
 Write `doc.json` to the page's database with `db_write`: collection `snapshots`, the id Step 3 printed, and the file as the document (or its contents as the data, if the tool takes no file). Each snapshot is a new document, so the write never replaces one. If a document with that id already exists, the same snapshot was saved before: say so and stop.
 
-Reply with the page's link, the number of repos read, each repo not read with its reason, and the views and clones Step 3 printed. When repos weren't read on claude.ai because they aren't attached, say that attaching them in a chat and running `schedule` again brings them into the next snapshots.
+Reply with the page's link, the number of repos read, each repo not read with its reason, and the views and clones Step 3 printed. When repos weren't read on claude.ai because they aren't attached, say how to bring them into the next snapshots. A task reads only the repos attached in the chat that created it, and Step 6 never makes a second task, so: delete the weekly task in claude.ai's scheduled tasks, then in a chat run `traffic schedule`, with the same `orgs:` words, which attaches every repo and sets the task up again.
 
 ## Step 6: Schedule (with `schedule` only)
 

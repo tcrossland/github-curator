@@ -7,6 +7,7 @@ What changed for someone using the plugin, newest first. A Claude Code session k
 - In Claude Code you can install the plugin from this repo's own marketplace, with `claude plugin marketplace add tcrossland/github-curator` and `claude plugin install github-curator@github-curator`. It installs the latest release, not unreleased work.
 - A portfolio run doesn't hand its repos to subagents to review side by side, so each scorecard's time and request counts are its own.
 - `traffic` takes `orgs:ORG,ORG` to save the traffic of those organisations' public repos too, on the same Traffic history page. GitHub serves an organisation's traffic only to people who can push to its repos, and on claude.ai only once the Claude GitHub App is installed on the organisation; a repo it can't read is listed with the reason. Once the page holds more than one owner's repos it names each as `owner/name`. `traffic orgs:… schedule` keeps the organisations in the weekly task, and an existing task that doesn't name them is pointed out rather than replaced.
+- When a `traffic` run on claude.ai misses repos that aren't attached, its reply says to delete the weekly task and run `traffic schedule` again in a chat. It used to say only to run `schedule` again, which stops when a task already exists.
 
 ## 0.9.0 (2026-11-24)
 
