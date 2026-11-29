@@ -2,7 +2,7 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
-## Unreleased
+## 0.10.0 (2026-11-29)
 
 - In Claude Code you can install the plugin from this repo's own marketplace, with `claude plugin marketplace add tcrossland/github-curator` and `claude plugin install github-curator@github-curator`. It installs the latest release, not unreleased work.
 - A portfolio run doesn't hand its repos to subagents to review side by side, so each scorecard's time and request counts are its own.
