@@ -2,6 +2,10 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
+## Unreleased
+
+- The Traffic history page folds its list of snapshots away, under a line that says how many there are; open it to see each one. The next `traffic` run brings an existing page up to date.
+
 ## 0.11.1 (2026-11-29)
 
 - `person` marks a coding agent, such as Claude or Copilot, that commits under its own name, and counts its commits to whoever landed or merged them, so an agent is never named as a repo's maintainer. The reply says how many commits an agent authored.

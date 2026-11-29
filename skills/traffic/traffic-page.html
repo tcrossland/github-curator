@@ -1,6 +1,6 @@
 <title>Traffic history</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="traffic-page" content="3">
+<meta name="traffic-page" content="4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -75,7 +75,7 @@ details { background: var(--surface); border: 1px solid var(--rule); border-radi
 summary { cursor: pointer; color: var(--muted); }
 summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .quiet { margin: 8px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-ul.snaps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ul.snaps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 ul.snaps li { font-size: 14px; }
 ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -103,7 +103,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
   </section>
   <section id="snaps" hidden>
     <h2>Snapshots</h2>
-    <ul class="snaps" id="snap-list"></ul>
+    <details id="snap-box"><summary id="snap-sum"></summary><ul class="snaps" id="snap-list"></ul></details>
   </section>
 </main>
 
@@ -424,6 +424,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
         + (partial.length ? `; ${partial.map((m) => m.what + " not read for " + label(m.name) + " (" + m.reason + ")").join(", ")}` : "")));
       list.append(li);
     }
+    $("snap-sum").textContent = `${fmt(snaps.length)} snapshot${snaps.length === 1 ? "" : "s"}, the latest first`;
     $("snaps").hidden = !snaps.length;
   }
 
