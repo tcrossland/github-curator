@@ -2,6 +2,10 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
+## Unreleased
+
+- The zip attached to a GitHub release no longer holds a Python bytecode cache (`skills/traffic/__pycache__`) left by the tests that run before it's built. 0.10.0's and 0.11.0's zips carry one; it does nothing.
+
 ## 0.11.0 (2026-11-29)
 
 - `person` says who a GitHub user is and whether they're worth following, for any login you name, such as the owner of a library you depend on. It reads their public profile and repos, names the project each fork continues, and checks who maintains the repos the account is known for, from the commits and who merged the recent pull requests, since a repo under one account can be kept up by someone else. The verdict gives its reason, and says when watching one repo's releases would serve you better than following, or who to follow instead when someone else maintains the repo. `field:OWNER/REPO` or `field:"words"` also judges whether their work is in your field. It follows, stars and watches no one.

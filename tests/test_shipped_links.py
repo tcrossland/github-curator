@@ -5,7 +5,11 @@ follows what the build actually packs. Run: python3 -m unittest discover tests
 """
 import posixpath
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +25,26 @@ def shipped():
         found = [p for p in path.rglob("*") if p.is_file()] if path.is_dir() else [path]
         files.update(p.relative_to(ROOT).as_posix() for p in found if p.name != ".DS_Store")
     return files
+
+
+@unittest.skipUnless(shutil.which("zip"), "zip is needed to run package.sh's zip command")
+class ZipContentsTest(unittest.TestCase):
+    def test_the_zip_leaves_out_bytecode_caches_and_the_marketplace(self):
+        """CI runs the tests before it builds the zip, and importing a skill's script writes a __pycache__ beside it."""
+        line = next(l for l in (ROOT / "scripts" / "package.sh").read_text(encoding="utf-8").splitlines() if l.startswith("zip "))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for name in [".claude-plugin", "skills", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]:
+                src = ROOT / name
+                (shutil.copytree(src, tmp / name, ignore=shutil.ignore_patterns("__pycache__")) if src.is_dir() else shutil.copy(src, tmp / name))
+            cache = tmp / "skills" / "traffic" / "__pycache__"
+            cache.mkdir()
+            (cache / "traffic.cpython-314.pyc").write_bytes(b"\0")
+            subprocess.run(["sh", "-c", line], cwd=tmp, env={"PATH": "/usr/bin:/bin", "out": str(tmp / "out.zip")}, check=True)
+            names = zipfile.ZipFile(tmp / "out.zip").namelist()
+        self.assertFalse([n for n in names if "__pycache__" in n])
+        self.assertNotIn(".claude-plugin/marketplace.json", names)
+        self.assertIn("skills/traffic/traffic.py", names)
 
 
 class ShippedLinksTest(unittest.TestCase):
