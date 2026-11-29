@@ -293,6 +293,8 @@ The charts start at the latest first day in the first snapshot. GitHub's 14 days
 
 It covers the user's public repos, forks included, as the hand snapshots before it did, because traffic for private repos needs a paid plan. On claude.ai a repo's traffic needs it attached with push access, and a scheduled run can't attach, so `schedule` attaches them in the chat that creates the task.
 
+An organisation's repos come in only when it's named with `orgs:`, the word `contributions` and `profile` take. Taking every organisation the user is an admin of would need `user/memberships/orgs`, which claude.ai refuses, and would chart organisations the user may not want on the page. A named list also travels in a scheduled task's prompt, and on claude.ai one search with a `user:` qualifier per owner lists them all. The page shows each repo by its name while it holds one owner, and as `owner/name` once it holds several, since two owners can have repos of the same name.
+
 ## Measuring
 
 ### Timing

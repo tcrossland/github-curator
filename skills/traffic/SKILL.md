@@ -1,14 +1,15 @@
 ---
 name: "traffic"
-description: "Save a snapshot of the views, clones, stars and referrers of every public GitHub repo the user owns to a page that keeps them beyond GitHub's 14 days, and chart the trend. Use when the user asks to save, track or chart their repos' traffic, or to schedule a weekly snapshot."
-argument-hint: "[schedule] [no-publish]"
+description: "Save a snapshot of the views, clones, stars and referrers of every public GitHub repo the user owns, and of organisations they name, to a page that keeps them beyond GitHub's 14 days, and chart the trend. Use when the user asks to save, track or chart their repos' traffic, or to schedule a weekly snapshot."
+argument-hint: "[orgs:ORG,…] [schedule] [no-publish]"
 ---
 
 # Traffic
 
-GitHub keeps a repo's views, clones and referrers for 14 days only. This skill saves what GitHub holds now, for every public repo the user owns, forks included, as one document in the database of a page titled "Traffic history", which merges every snapshot saved there and charts them. Run once a week, the page keeps the whole history.
+GitHub keeps a repo's views, clones and referrers for 14 days only. This skill saves what GitHub holds now, for every public repo the user owns and those of any organisation named with `orgs:`, forks included, as one document in the database of a page titled "Traffic history", which merges every snapshot saved there and charts them. Run once a week, the page keeps the whole history.
 
 The arguments are optional keywords:
+- `orgs:ORG,ORG`: also take the public repos of these organisations. GitHub serves traffic only to someone with push access, so a repo the user can't push to is listed as not read, with GitHub's reason.
 - `schedule`: after saving a snapshot, set up a weekly task that saves the next ones (Step 6). Without it, nothing is scheduled.
 - `no-publish`: save the document as a file in the working folder, and neither publish the page nor write to its database.
 
@@ -30,14 +31,18 @@ Find the user's login with `gh api user --jq .login`. Then list their public rep
   ```sh
   gh api --paginate 'user/repos?affiliation=owner&visibility=public&per_page=100' --jq '.[] | [.full_name, .fork, .archived, .stargazers_count, .forks_count] | @tsv' > repos.tsv
   ```
-- On claude.ai, where `user/repos` is refused, search, which counts as one search request per 100 repos:
+  Then add each organisation's, one command per organisation:
+  ```sh
+  gh api --paginate 'orgs/ORG/repos?type=public&per_page=100' --jq '.[] | [.full_name, .fork, .archived, .stargazers_count, .forks_count] | @tsv' >> repos.tsv
+  ```
+- On claude.ai, where `user/repos` and `orgs/ORG/repos` are refused, search, which counts as one search request per 100 repos. Add `+user:ORG` after `user:LOGIN` for each organisation: one search with several `user:` qualifiers lists the repos of all of them.
   ```sh
   gh api --paginate 'search/repositories?q=user:LOGIN+is:public+fork:true&per_page=100' --jq '.items[] | [.full_name, .fork, .archived, .stargazers_count, .forks_count] | @tsv' > repos.tsv
   ```
 
 ## Step 2: Attach them (claude.ai chat only)
 
-GitHub serves traffic only to someone with push access, so on claude.ai each repo must be attached with `add_repo` and `access: "push"` before Step 3 can read it. In a chat, attach every repo in `repos.tsv` that isn't attached yet, one call each. Don't clone them: `add_repo`'s result asks for a clone, but traffic needs none. A run of a scheduled task can't attach repos: it reads those attached in the chat that created it, and Step 3 lists the rest as not read. Skip this step in Claude Code.
+GitHub serves traffic only to someone with push access, so on claude.ai each repo must be attached with `add_repo` and `access: "push"` before Step 3 can read it. In a chat, attach every repo in `repos.tsv` that isn't attached yet, one call each. Don't clone them: `add_repo`'s result asks for a clone, but traffic needs none. A run of a scheduled task can't attach repos: it reads those attached in the chat that created it, and Step 3 lists the rest as not read. An organisation's repo attaches with push access only once the Claude GitHub App is installed on the organisation; otherwise `add_repo` says so and attaches it for reads only, which traffic can't use, so pass that on in the reply. One chat can't attach two repos with the same name from different owners: attach the first, and say which one was left out. Skip this step in Claude Code.
 
 ## Step 3: The snapshot
 
@@ -66,6 +71,6 @@ Reply with the page's link, the number of repos read, each repo not read with it
 
 ## Step 6: Schedule (with `schedule` only)
 
-Set up a recurring task that runs this skill once a week, so no day leaves GitHub's 14 days unsaved: `create_trigger` with `cron_expression` `0 6 * * 1` (Mondays, 06:00 UTC), `permission_mode` `auto` if the tool accepts it (its runs needn't stop for approval), and the prompt "Run the github-curator plugin's traffic skill to save this week's snapshot of my public repos' traffic." On claude.ai, the task's runs get the repos attached in this chat, so do it after Step 2. Never create a second task: look for one with `list_triggers` first, and if one exists, say so and stop.
+Set up a recurring task that runs this skill once a week, so no day leaves GitHub's 14 days unsaved: `create_trigger` with `cron_expression` `0 6 * * 1` (Mondays, 06:00 UTC), `permission_mode` `auto` if the tool accepts it (its runs needn't stop for approval), and the prompt "Run the github-curator plugin's traffic skill to save this week's snapshot of my public repos' traffic.", followed, when `orgs:` was given, by " Pass it orgs:ORG,ORG." with the organisations named. On claude.ai, the task's runs get the repos attached in this chat, so do it after Step 2. Never create a second task: look for one with `list_triggers` first, and if one exists, say so and stop. When its prompt doesn't name every organisation given, say that too, and that the user can edit the prompt in scheduled tasks to add them.
 
 Say in the reply when it runs next, and that the user can change or delete it in claude.ai's scheduled tasks. In Claude Code, say the task runs only while the desktop app is open, and catches up on its next launch.

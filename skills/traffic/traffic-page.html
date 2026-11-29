@@ -1,6 +1,6 @@
 <title>Traffic history</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="traffic-page" content="1">
+<meta name="traffic-page" content="2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -272,6 +272,8 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     const start = first.flatMap((r) => [r.views && r.views.from, r.clones && r.clones.from]).filter(Boolean).sort().pop();
     const days = dayRange(repos).filter((d) => !start || d >= start);
     const owners = [...new Set(repos.map((r) => r.name.split("/")[0]))];
+    // With one owner a repo goes by its name; with several, by owner/name, since two owners can share a name.
+    const label = (n) => (owners.length > 1 ? n : n.split("/")[1]);
     const lastSnap = snaps.length ? snaps[snaps.length - 1].id.slice(0, 10) : null;
     const meta = $("meta");
     meta.replaceChildren(
@@ -295,7 +297,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       if (!views && !clones && !(now && first && now[0] !== first[0])) { quiet.push(r.name); continue; }
       const tr = el("tr");
       const name = el("td");
-      name.append(el("a", { href: "https://github.com/" + r.name, target: "_blank", rel: "noopener" }, r.name.split("/")[1]));
+      name.append(el("a", { href: "https://github.com/" + r.name, target: "_blank", rel: "noopener" }, label(r.name)));
       if (r.fork) name.append(el("span", { class: "tag" }, "fork"));
       if (r.archived) name.append(el("span", { class: "tag" }, "archived"));
       const stars = el("td", { class: "n" }, now ? fmt(now[0]) : "–");
@@ -309,7 +311,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     }
     if (quiet.length) {
       $("quiet-sum").textContent = `${quiet.length} repo${quiet.length === 1 ? "" : "s"} with no views, clones or new stars`;
-      $("quiet-list").textContent = quiet.map((n) => n.split("/")[1]).join(", ");
+      $("quiet-list").textContent = quiet.map(label).join(", ");
       $("quiet").hidden = false;
     } else $("quiet").hidden = true;
     $("repos").hidden = false;
@@ -319,7 +321,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       const li = el("li");
       li.append(el("span", { class: "d" }, s.id.slice(0, 16).replace("T", " ") + " UTC"));
       const missing = s.data.missing || [];
-      li.append(document.createTextNode(`${fmt(Object.keys(s.data.repos || {}).length)} repos read` + (missing.length ? `; not read: ${missing.map((m) => m.name.split("/")[1] + " (" + m.reason + ")").join(", ")}` : "")));
+      li.append(document.createTextNode(`${fmt(Object.keys(s.data.repos || {}).length)} repos read` + (missing.length ? `; not read: ${missing.map((m) => label(m.name) + " (" + m.reason + ")").join(", ")}` : "")));
       list.append(li);
     }
     $("snaps").hidden = !snaps.length;

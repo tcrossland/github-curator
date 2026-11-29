@@ -135,11 +135,12 @@ class SnapshotTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("jq"), "jq is needed to stand in for gh's --jq")
 class ListingTest(unittest.TestCase):
-    def run_command(self, marker, path, pages, **names):
+    def run_command(self, marker, path, pages, cwd=None, **names):
         line = command(marker)
         for placeholder, value in names.items():
             line = line.replace(placeholder, value)
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as scratch:
+            tmp = cwd or scratch
             files = []
             for i, page in enumerate(pages):
                 f = Path(tmp) / f"page{i}.json"
@@ -164,11 +165,26 @@ class ListingTest(unittest.TestCase):
         self.assertEqual(len(repos), 101)
         self.assertEqual(repos[-1], {"name": "me/fork", "fork": True, "archived": False, "stars": 2, "forks": 1})
 
+    def test_claude_code_adds_an_organisation_s_public_repos_to_the_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "repos.tsv").write_text("me/a\tfalse\tfalse\t0\t0\n")
+            repos = self.run_command("orgs/ORG/repos", "orgs/acme/repos?type=public&per_page=100",
+                                     [[self.repo("acme/tool"), self.repo("acme/.github")]], ORG="acme", cwd=tmp)
+        self.assertEqual([r["name"] for r in repos], ["me/a", "acme/tool", "acme/.github"])
+
     def test_claude_ai_searches_for_them_forks_included(self):
         pages = [{"total_count": 2, "items": [self.repo("me/a"), self.repo("me/f", fork=True)]}]
         repos = self.run_command("search/repositories", "search/repositories?q=user:me+is:public+fork:true&per_page=100",
                                  pages, LOGIN="me")
         self.assertEqual([r["name"] for r in repos], ["me/a", "me/f"])
+
+    def test_claude_ai_s_search_takes_an_organisation_after_the_login(self):
+        self.assertIn("Add `+user:ORG` after `user:LOGIN`", SKILL.read_text(encoding="utf-8"))
+        pages = [{"total_count": 2, "items": [self.repo("me/a"), self.repo("acme/tool")]}]
+        repos = self.run_command("search/repositories",
+                                 "search/repositories?q=user:me+user:acme+is:public+fork:true&per_page=100",
+                                 pages, **{"user:LOGIN": "user:me+user:acme"})
+        self.assertEqual([r["name"] for r in repos], ["me/a", "acme/tool"])
 
 
 class PageTest(unittest.TestCase):
