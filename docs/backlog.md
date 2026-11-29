@@ -72,7 +72,7 @@ Started, and waiting on a date before it can close.
 
 ### Traffic history
 
-The `traffic` skill has shipped. By 2026-11-29 the page held ten snapshots, all saved by hand: one of them includes the organisations' repos, and none has CI jobs or release downloads yet.
+The `traffic` skill has shipped. By 2026-11-29 the page held four snapshots, all saved by hand, once six that changed nothing it showed were deleted: one of them includes the organisations' repos, and none has CI jobs or release downloads yet.
 
 The weekly snapshot now runs as a scheduled task in the Claude desktop app, not on claude.ai. Claude Code's `gh` reads every repo the user can push to, the organisations' included, without attaching any, while a claude.ai task reads only the repos attached in the chat that created it. The desktop task runs only while the app is open, and a missed run happens at the next launch. Its prompt passes the same `orgs:` words as the snapshot that included them. The claude.ai task is to be deleted, so that each week saves one snapshot.
 
