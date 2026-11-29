@@ -6,7 +6,6 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
-| [Secrets scan on a shallow clone](#secrets-scan-on-a-shallow-clone) | 0.10.0 | Fix | S | todo |
 | [Author identities](#author-identities) | 0.10.0 | Feature | S | todo |
 | [Clones without CI](#clones-without-ci) | 0.11.0 | Traffic | M | todo |
 | [Release downloads](#release-downloads) | 0.11.0 | Traffic | M | todo |
@@ -23,12 +22,6 @@ Sizes: S is an hour or two, M is a session, L is several sessions. Change Status
 The next two releases, each under its version, in the order to do them.
 
 ### 0.10.0
-
-#### Secrets scan on a shallow clone
-
-The check before publishing asks for no secret "anywhere in the full history, every branch included", and the secrets scan runs "over the full clone from Step 1 (never a `--depth 1` one)". But Step 1 clones a GitHub repo with `--depth 1`, and no step makes a full clone, so a review that follows the text scans one commit on one branch. It misses a key committed and later deleted, the case the check exists for. Before the scan, deepen Step 1's clone to every branch's full history, or make a separate full clone for it.
-
-**Done when** the scan's instructions name a clone that holds every branch's full history, and a test runs that clone's commands against a local repo over `file://` and finds an old commit and a second branch in it.
 
 #### Author identities
 

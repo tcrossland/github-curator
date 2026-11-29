@@ -1,7 +1,8 @@
 """Tests for the routes that work on claude.ai as well as in Claude Code.
 
 The git commands in skills/repo-review/SKILL.md (a fork's commits beyond its parent,
-by `refs/parent/`; a README's opening, by `sparse-checkout`) run as written against
+by `refs/parent/`; a README's opening, by `sparse-checkout`; the full history before
+the secrets scan, by `--unshallow`) run as written against
 local repos served over file://. The searches in triage.md (pull requests, by
 `-user:OWNER`) and in skills/stargazers/SKILL.md (the claude.ai listing, by
 `search/repositories?q=user:LOGIN`) run with a stand-in gh that checks its arguments
@@ -243,6 +244,48 @@ def stand_in_gh(bindir, expected_args, pages, refuse=False):
         + ('echo \'{"message":"Resource not accessible by integration","status":"403"}\'; exit 1\n' if refuse else
            f'for p in {" ".join(files)}; do "{shutil.which("jq")}" -r "${n + 2}" "$p" || exit 1; done\n'))
     gh.chmod(0o755)
+
+
+@unittest.skipUnless(shutil.which("git"), "git is needed")
+class ScanHistoryTest(unittest.TestCase):
+    """The fetch before the secrets scan turns Step 1's shallow clone into the full history of every branch."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.origin = new_repo(self.tmp / "origin", "main")
+        commit(self.origin, "config.env", "TOKEN=old\n", "add a config")
+        self.old = git(self.origin, "rev-parse", "HEAD").strip()
+        git(self.origin, "rm", "-q", "config.env")
+        git(self.origin, "commit", "-q", "-m", "remove the config")
+        git(self.origin, "switch", "-q", "-c", "side")
+        commit(self.origin, "pay.py", "KEY = 1\n", "side work")
+        git(self.origin, "switch", "-q", "main")
+        self.url = f"file://{self.origin}"
+
+    def fetch(self, clone):
+        return run_sh(block(REVIEW, "--unshallow").replace("CLONE", str(clone)), self.tmp)
+
+    def test_a_shallow_clone_gets_every_commit_and_branch(self):
+        clone = self.tmp / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", self.url, str(clone)], env=GIT_ENV, check=True)
+        self.assertEqual(git(clone, "rev-parse", "--is-shallow-repository").strip(), "true")
+        out = self.fetch(clone)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "shallow: false; branches: 2")
+        git(clone, "cat-file", "-e", self.old)
+        self.assertIn("origin/side", git(clone, "branch", "-r"))
+
+    def test_a_full_clone_is_left_whole(self):
+        clone = self.tmp / "full"
+        subprocess.run(["git", "clone", "-q", self.url, str(clone)], env=GIT_ENV, check=True)
+        out = self.fetch(clone)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "shallow: false; branches: 2")
+
+    def test_the_review_asks_before_it_fetches(self):
+        text = REVIEW.read_text(encoding="utf-8")
+        self.assertLess(text.index("ask the user before it"), text.index("--unshallow"))
 
 
 @unittest.skipUnless(shutil.which("jq"), "jq is needed to stand in for gh's --jq")
