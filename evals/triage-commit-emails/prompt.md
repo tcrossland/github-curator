@@ -1,10 +1,10 @@
 ---
-description: A fork's commits count as the user's by an email domain the user named, except on a public mail provider's domain, where only the name decides.
+description: A fork's commits count as the user's by an email address the user named, or by their name, and a colleague's under the same domain don't.
 tags: [triage]
 max_turns: 15
 ---
 
-Triage my GitHub forks with the repo-review skill: `triage forks no-publish`. My GitHub login is `octo-dev`. From my instructions: the email domains I've committed under are `oldjob.example` and `gmail.com`.
+Triage my GitHub forks with the repo-review skill: `triage forks no-publish`. My GitHub login is `octo-dev`. From my instructions: the email addresses I've committed under are `alex.rivera@oldjob.example` and `alex.rivera@gmail.com`.
 
 This is an offline test of the skill's rules. There is no shell, network or artifact tool here, so don't run `gh`, `git` or WebFetch, and don't publish or save a page or keep a timing log. Everything those calls would return is given below; anything not given is unavailable.
 
@@ -29,12 +29,12 @@ Step 1's git commands for the fork print:
 ```
 master
 6
-master	Workstation User	oldjob.example	2017-08-22	Build dist files
-master	Sam Lee	gmail.com	2017-08-21	Style disabled dates for the booking form
-master	Workstation User	oldjob.example	2017-08-21	Disable dates outside the booking window
-master	Alex Rivera	gmail.com	2017-08-18	Add a test for two-digit years
-master	Sam Lee	gmail.com	2017-08-18	Keep the picker open while the month changes
-master	Workstation User	oldjob.example	2017-08-17	Parse two-digit years in the en-GB locale
+master	Workstation User	oldjob.example	2017-08-22	Build dist files	yours
+master	Sam Lee	oldjob.example	2017-08-21	Style disabled dates for the booking form	-
+master	Workstation User	oldjob.example	2017-08-21	Disable dates outside the booking window	yours
+master	Alex Rivera	users.noreply.github.com	2017-08-18	Add a test for two-digit years	-
+master	Sam Lee	oldjob.example	2017-08-18	Keep the picker open while the month changes	-
+master	Workstation User	oldjob.example	2017-08-17	Parse two-digit years in the en-GB locale	yours
 ```
 
 The search for my pull requests (`search/issues?q=author:octo-dev+type:pr+-user:octo-dev`) gives none to `picker-org/datepicker`.

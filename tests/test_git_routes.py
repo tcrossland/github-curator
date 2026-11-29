@@ -86,8 +86,9 @@ class ForkCommitsTest(unittest.TestCase):
         self.work = self.tmp / "work"
         self.work.mkdir()
 
-    def run_snippet(self, shell="sh"):
+    def run_snippet(self, shell="sh", emails=""):
         script = (block(REVIEW, "refs/parent/")
+                  .replace("EMAILS", emails)
                   .replace("https://github.com/PARENT-OWNER/PARENT-REPO.git", f"file://{self.parent}")
                   .replace("https://github.com/OWNER/REPO.git", f"file://{self.fork}")
                   .replace("REPO", "fork"))
@@ -104,10 +105,25 @@ class ForkCommitsTest(unittest.TestCase):
         lines = self.run_snippet()
         self.assertEqual(lines[:2], ["main", "2"])
         self.assertEqual([l.split("\t") for l in lines[2:]], [
-            ["main", "Alex Rivera", "oldjob.example", "2017-08-22", "Build dist files"],
-            ["main", "Alex Rivera", "oldjob.example", "2017-08-20", "Parse two-digit years"],
+            ["main", "Alex Rivera", "oldjob.example", "2017-08-22", "Build dist files", "-"],
+            ["main", "Alex Rivera", "oldjob.example", "2017-08-20", "Parse two-digit years", "-"],
         ])
         self.assertNotIn("alex@", "\n".join(lines))
+
+    def test_a_commit_under_one_of_the_user_s_addresses_is_marked_without_printing_it(self):
+        commit(self.fork, "lib.txt", "a\n", "From the work laptop", author=("Workstation User", "Alex.R@OldJob.example"),
+               date="2017-08-21T10:00:00Z")
+        commit(self.fork, "lib.txt", "b\n", "A colleague's", author=("Sam Lee", "sam@oldjob.example"), date="2017-08-22T10:00:00Z")
+        lines = self.run_snippet(emails="alex.r@oldjob.example,alex@gmail.example")
+        self.assertEqual([l.split("\t")[1:3] + l.split("\t")[5:] for l in lines[2:]], [
+            ["Sam Lee", "oldjob.example", "-"],
+            ["Workstation User", "OldJob.example", "yours"],
+        ])
+        self.assertNotIn("@", "\n".join(lines))
+
+    def test_with_no_addresses_nothing_is_marked(self):
+        commit(self.fork, "lib.txt", "a\n", "Mine", author=("Alex Rivera", "a@x.example"))
+        self.assertEqual(self.run_snippet()[2].split("\t")[5], "-")
 
     def test_an_unchanged_fork_counts_zero_even_when_the_parent_has_moved_on(self):
         commit(self.parent, "lib.txt", "upstream\n", "Parent moves on")
@@ -119,7 +135,7 @@ class ForkCommitsTest(unittest.TestCase):
         git(self.fork, "switch", "-q", "main")
         lines = self.run_snippet()
         self.assertEqual(lines[:2], ["main", "1"])
-        self.assertEqual(lines[2].split("\t"), ["develop", "Alex Rivera", "x.example", "2017-08-20", "Only on develop"])
+        self.assertEqual(lines[2].split("\t"), ["develop", "Alex Rivera", "x.example", "2017-08-20", "Only on develop", "-"])
 
     def test_a_branch_the_parent_holds_or_has_tagged_counts_nothing(self):
         git(self.parent, "switch", "-q", "-c", "1.x")
