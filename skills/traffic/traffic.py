@@ -9,9 +9,16 @@ GitHub still holds (14 days) and the top referrers with `gh api`, and writes the
 to RAW.json. A repo whose traffic can't be read (not attached on claude.ai, or no push
 access) goes under `missing` with the reason, and the rest carry on.
 
+It also reads, against the rate limit, two things traffic leaves out. For a repo with any
+clones, the Actions jobs in GitHub's days that checked a repo out, per day, since GitHub
+counts those as clones. For every repo, each release's downloads so far, summed over its
+assets. When either is refused, the repo keeps its traffic and the refusal goes under
+`partial`.
+
 `doc` turns RAW.json into the document the page stores for that snapshot: per repo, its
 flags, stars and forks, the first and last day GitHub gave for views and clones, only
-the days with any traffic (the rest of that span were zero), and the referrers. One
+the days with any traffic (the rest of that span were zero), the referrers, the checkout
+jobs per day over the clones' span, and each release's downloads. One
 document per snapshot means a run only ever creates a document; the page merges them,
 the later snapshot winning for a day both hold.
 """
@@ -30,6 +37,51 @@ def gh(path):
     return json.loads(p.stdout), None
 
 
+def pages(read, path, key=None):
+    """Every item across pages of 100: under KEY in each page, or the page itself. (items, None) or (None, reason)."""
+    items, page = [], 1
+    while True:
+        data, why = read(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        if why:
+            return None, why
+        got = data[key] if key else data
+        items += got
+        if len(got) < 100:
+            return items, None
+        page += 1
+
+
+def checked_out(job):
+    """Whether a job ran a checkout step. A step given its own name hides its `uses`, so that one isn't seen."""
+    return any("checkout" in (s.get("name") or "").lower() for s in job.get("steps") or [])
+
+
+def ci_jobs(read, name, since, until):
+    """Per day from SINCE to UNTIL, the Actions jobs of every run attempt that checked a repo out. ({day: n}, None) or (None, reason)."""
+    runs, why = pages(read, f"repos/{name}/actions/runs?created=>={since}", "workflow_runs")
+    if why:
+        return None, why
+    days = {}
+    for run in runs:
+        jobs, why = pages(read, f"repos/{name}/actions/runs/{run['id']}/jobs?filter=all", "jobs")
+        if why:
+            return None, why
+        for job in jobs:
+            day = (job.get("started_at") or run["created_at"])[:10]
+            if checked_out(job) and since <= day <= until:
+                days[day] = days.get(day, 0) + 1
+    return dict(sorted(days.items())), None
+
+
+def downloads(read, name):
+    """Each release's downloads so far, summed over its assets, for releases with any. ({tag: n}, None) or (None, reason)."""
+    releases, why = pages(read, f"repos/{name}/releases")
+    if why:
+        return None, why
+    totals = {r["tag_name"]: sum(a.get("download_count", 0) for a in r.get("assets") or []) for r in releases}
+    return {tag: n for tag, n in totals.items() if n}, None
+
+
 def read_repos(text):
     repos = []
     for line in text.splitlines():
@@ -43,7 +95,12 @@ def read_repos(text):
 
 def snapshot(repos, read=gh, now=None):
     taken = (now or datetime.datetime.now(datetime.timezone.utc)).isoformat(timespec="seconds")
-    out = {"taken": taken, "repos": [], "missing": []}
+    out = {"taken": taken, "repos": [], "missing": [], "partial": [], "calls": 0}
+
+    def counted(path):
+        out["calls"] += 1
+        return read(path)
+
     for r in sorted(repos, key=lambda r: r["name"].lower()):
         views, why = read(f"repos/{r['name']}/traffic/views")
         clones, why2 = (None, None) if why else read(f"repos/{r['name']}/traffic/clones")
@@ -52,10 +109,23 @@ def snapshot(repos, read=gh, now=None):
         if reason:
             out["missing"].append({"name": r["name"], "reason": reason})
             continue
-        out["repos"].append({**r,
-                             "views": {"count": views["count"], "uniques": views["uniques"], "daily": views["views"]},
-                             "clones": {"count": clones["count"], "uniques": clones["uniques"], "daily": clones["clones"]},
-                             "referrers": referrers})
+        repo = {**r,
+                "views": {"count": views["count"], "uniques": views["uniques"], "daily": views["views"]},
+                "clones": {"count": clones["count"], "uniques": clones["uniques"], "daily": clones["clones"]},
+                "referrers": referrers}
+        clone_days = sorted(d["timestamp"][:10] for d in clones["clones"])
+        if clones["count"] and clone_days:
+            jobs, why = ci_jobs(counted, r["name"], clone_days[0], clone_days[-1])
+            if why:
+                out["partial"].append({"name": r["name"], "what": "CI jobs", "reason": why})
+            else:
+                repo["ci"] = {"from": clone_days[0], "to": clone_days[-1], "jobs": jobs}
+        totals, why = downloads(counted, r["name"])
+        if why:
+            out["partial"].append({"name": r["name"], "what": "downloads", "reason": why})
+        else:
+            repo["downloads"] = totals
+        out["repos"].append(repo)
     return out
 
 
@@ -74,8 +144,11 @@ def doc(raw):
             "fork": r["fork"], "archived": r["archived"], "stars": r["stars"], "forks": r["forks"],
             "views": span(r["views"]["daily"]), "clones": span(r["clones"]["daily"]),
             "referrers": [[x["referrer"], x["count"], x["uniques"]] for x in r.get("referrers") or []],
+            **({"ci": {"from": r["ci"]["from"], "to": r["ci"]["to"], "days": r["ci"]["jobs"]}} if "ci" in r else {}),
+            **({"downloads": r["downloads"]} if "downloads" in r else {}),
         } for r in raw["repos"]},
         "missing": raw.get("missing", []),
+        "partial": raw.get("partial", []),
     }
 
 
@@ -93,7 +166,11 @@ def main(argv):
             json.dump(raw, f, indent=1)
         views = sum(r["views"]["count"] for r in raw["repos"])
         clones = sum(r["clones"]["count"] for r in raw["repos"])
-        print(f"{len(raw['repos'])} repos read, {len(raw['missing'])} not read; {views} views and {clones} clones in the days GitHub gave")
+        jobs = sum(sum(r["ci"]["jobs"].values()) for r in raw["repos"] if "ci" in r)
+        dl = sum(sum(r["downloads"].values()) for r in raw["repos"] if "downloads" in r)
+        print(f"{len(raw['repos'])} repos read, {len(raw['missing'])} not read; {views} views and {clones} clones in the days GitHub gave; "
+              f"{jobs} CI jobs checked a repo out; {dl} release downloads so far; "
+              f"{len(raw['partial'])} reads of CI jobs or downloads refused; {raw['calls']} calls against the rate limit")
     elif len(argv) == 4 and argv[1] == "doc":
         with open(argv[2], encoding="utf-8") as f:
             raw = json.load(f)

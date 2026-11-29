@@ -51,7 +51,7 @@ python3 -I SKILL_DIR/traffic.py snapshot repos.tsv raw.json
 python3 -I SKILL_DIR/traffic.py doc raw.json doc.json
 ```
 
-The first reads three traffic requests per repo, which don't count against the rate limit, and prints how many repos were read and how many weren't, and the views and clones in the days GitHub gave; a repo it couldn't read is kept in the document's `missing` with GitHub's reason. The second writes the page's document and prints its id (the UTC time the snapshot was taken), its size and how many repos it holds. If the size is over 250000 bytes, stop and say so: the database takes documents up to 256 KiB.
+The first reads three traffic requests per repo, which don't count against the rate limit. It also reads, against the rate limit, each release's downloads (one call per repo) and, for a repo with any clones, the Actions jobs that checked it out, since GitHub counts those as clones (one call per page of runs and one per run). It prints how many repos were read and how many weren't, the views and clones in the days GitHub gave, the CI jobs and downloads it counted, how many of those reads were refused, and the calls it made against the rate limit. A repo it couldn't read is kept in the document's `missing` with GitHub's reason; a repo whose CI jobs or downloads were refused keeps its traffic, with the refusal in `partial`. The second writes the page's document and prints its id (the UTC time the snapshot was taken), its size and how many repos it holds. If the size is over 250000 bytes, stop and say so: the database takes documents up to 256 KiB.
 
 With `no-publish`, stop here: `doc.json` is the result.
 
@@ -67,7 +67,7 @@ Never fill the page with data: everything it shows comes from its database.
 
 Write `doc.json` to the page's database with `db_write`: collection `snapshots`, the id Step 3 printed, and the file as the document (or its contents as the data, if the tool takes no file). Each snapshot is a new document, so the write never replaces one. If a document with that id already exists, the same snapshot was saved before: say so and stop.
 
-Reply with the page's link, the number of repos read, each repo not read with its reason, and the views and clones Step 3 printed. When repos weren't read on claude.ai because they aren't attached, say how to bring them into the next snapshots. A task reads only the repos attached in the chat that created it, and Step 6 never makes a second task, so: delete the weekly task in claude.ai's scheduled tasks, then in a chat run `traffic schedule`, with the same `orgs:` words, which attaches every repo and sets the task up again.
+Reply with the page's link, the number of repos read, each repo not read with its reason, the views, clones, CI jobs and downloads Step 3 printed, and each refused read of CI jobs or downloads with its reason. When repos weren't read on claude.ai because they aren't attached, say how to bring them into the next snapshots. A task reads only the repos attached in the chat that created it, and Step 6 never makes a second task, so: delete the weekly task in claude.ai's scheduled tasks, then in a chat run `traffic schedule`, with the same `orgs:` words, which attaches every repo and sets the task up again.
 
 ## Step 6: Schedule (with `schedule` only)
 

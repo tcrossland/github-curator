@@ -1,12 +1,12 @@
 <title>Traffic history</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="traffic-page" content="2">
+<meta name="traffic-page" content="3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Layout: a header line, two daily charts side by side, then one table row per repo with its own sparkline. Same plex type and tokens as the repo review's pages. */
+  /* Layout: a header line, the daily charts and the downloads chart side by side, then one table row per repo with its own sparkline. Same plex type and tokens as the repo review's pages. */
   --bg: #f4f5f7;
   --surface: #ffffff;
   --ink: #1b2330;
@@ -16,6 +16,7 @@
   --accent: #2c4f86;
   --accent-fill: rgba(44, 79, 134, .12);
   --up: #1f7a4d;
+  --second: #b25d14;
   --quote-bg: #f0f2f6;
   --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -25,14 +26,15 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #12161d; --surface: #1a2029; --ink: #e6e9ee; --muted: #9aa4b2; --rule: #2c3440; --grid: #252c37;
-    --accent: #8fb0e6; --accent-fill: rgba(143, 176, 230, .16); --up: #6fd3a0; --quote-bg: #222a35; color-scheme: dark;
+    --accent: #8fb0e6; --accent-fill: rgba(143, 176, 230, .16); --up: #6fd3a0; --second: #f0a560; --quote-bg: #222a35; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #12161d; --surface: #1a2029; --ink: #e6e9ee; --muted: #9aa4b2; --rule: #2c3440; --grid: #252c37;
-  --accent: #8fb0e6; --accent-fill: rgba(143, 176, 230, .16); --up: #6fd3a0; --quote-bg: #222a35; color-scheme: dark;
+  --accent: #8fb0e6; --accent-fill: rgba(143, 176, 230, .16); --up: #6fd3a0; --second: #f0a560; --quote-bg: #222a35; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--body); }
 main { max-width: 1040px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; }
 header { display: grid; gap: 4px; }
@@ -48,12 +50,17 @@ code { font: 400 13px/1.4 var(--mono); background: var(--quote-bg); padding: 2px
 .chart { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px 10px; display: grid; gap: 6px; min-width: 0; position: relative; }
 .chart .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .chart .total { font: 500 13px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .key { display: flex; gap: 14px; flex-wrap: wrap; font: 400 12px/1.2 var(--mono); color: var(--muted); }
+.chart .key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 5px; }
+.chart .key i.second { border-top: 2px dashed var(--second); }
+.chart .empty { color: var(--muted); font-size: 13px; margin: 0; }
 .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
 .chart svg text { fill: var(--muted); font: 400 10px var(--mono); }
 .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); font: 500 12px/1.35 var(--mono); padding: 6px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -100%); }
 section { display: grid; gap: 10px; }
 .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
-table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; min-width: 820px; font-size: 14px; }
+td:first-child { min-width: 18ch; }
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
 th { font: 500 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); white-space: nowrap; }
@@ -79,16 +86,17 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     <h1>Traffic history</h1>
     <p class="meta" id="meta">Reading the saved snapshots…</p>
   </header>
-  <p class="note">GitHub keeps a repo's views, clones and referrers for 14 days. Each weekly snapshot adds those days here, so the trend outlasts the fortnight. The last day is partial until the next snapshot. Counts are GitHub's; unique visitors are left out because they don't add up across days.</p>
+  <p class="note">GitHub keeps a repo's views, clones and referrers for 14 days. Each weekly snapshot adds those days here, so the trend outlasts the fortnight. The last day is partial until the next snapshot. Counts are GitHub's; unique visitors are left out because they don't add up across days. GitHub counts an Actions job that checks a repo out as a clone, so clones without CI take those jobs away, from the snapshots that counted them. Downloads are of the files attached to releases, counted between one snapshot and the next.</p>
   <div class="state" id="state" hidden></div>
   <div class="charts" id="charts" hidden>
     <div class="chart" id="chart-views"></div>
     <div class="chart" id="chart-clones"></div>
+    <div class="chart" id="chart-downloads" hidden></div>
   </div>
   <section id="repos" hidden>
     <h2>Repos</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>Repo</th><th class="n">Stars</th><th class="n">Views</th><th class="n">Clones</th><th>Views per day</th><th>Top referrer</th></tr></thead>
+      <thead><tr><th>Repo</th><th class="n">Stars</th><th class="n">Views</th><th class="n">Clones</th><th class="n">Without CI</th><th class="n">Downloads</th><th>Views per day</th><th>Top referrer</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <details id="quiet" hidden><summary id="quiet-sum"></summary><p class="quiet" id="quiet-list"></p></details>
@@ -157,7 +165,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
   }
 
   // An area chart of one series, with gaps where no snapshot holds the day, and a crosshair tooltip.
-  function drawChart(box, title, days, values) {
+  function drawChart(box, title, days, values, second) {
     const W = 480, H = 170, L = 34, R = 8, T = 10, B = 22;
     const max = niceMax(Math.max(1, ...values.filter((v) => v != null)));
     const x = (i) => L + (days.length < 2 ? 0 : (i * (W - L - R)) / (days.length - 1));
@@ -165,6 +173,15 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     const total = values.reduce((a, v) => a + (v || 0), 0);
     const head = el("div", { class: "head" });
     head.append(el("h2", {}, title), el("span", { class: "total" }, fmt(total) + " in " + days.length + " days"));
+    const parts = [head];
+    if (second) {
+      const key = el("div", { class: "key" });
+      const a = el("span"), b = el("span");
+      a.append(el("i"), document.createTextNode("all"));
+      b.append(el("i", { class: "second" }), document.createTextNode(second.label + ", " + fmt(second.values.reduce((s, v) => s + (v || 0), 0))));
+      key.append(a, b);
+      parts.push(key);
+    }
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title}: ${fmt(total)} from ${short(days[0])} to ${short(days[days.length - 1])}` });
     for (let i = 0; i <= 4; i++) {
       const v = (max * i) / 4, yy = y(v);
@@ -193,6 +210,17 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     };
     values.forEach((v, i) => (v == null ? flush() : run.push(i)));
     flush();
+    if (second) {
+      // The second series as a dashed line, one path per run of days it holds.
+      let r2 = [];
+      const flush2 = () => {
+        if (r2.length > 1) svg.append(svgEl("path", { d: "M" + r2.map((i) => `${x(i).toFixed(1)},${y(second.values[i]).toFixed(1)}`).join("L"), fill: "none", stroke: "var(--second)", "stroke-width": 2, "stroke-dasharray": "5 3", "stroke-linejoin": "round" }));
+        else if (r2.length === 1) svg.append(svgEl("circle", { cx: x(r2[0]), cy: y(second.values[r2[0]]), r: 2.5, fill: "var(--second)" }));
+        r2 = [];
+      };
+      second.values.forEach((v, i) => (v == null ? flush2() : r2.push(i)));
+      flush2();
+    }
     const last = values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
     if (last != null) svg.append(svgEl("circle", { cx: x(last), cy: y(values[last]), r: 4, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2 }));
     const cross = svgEl("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "2 3", visibility: "hidden" });
@@ -205,14 +233,47 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       const px = ((ev.clientX - box2.left) / box2.width) * W;
       const i = Math.max(0, Math.min(days.length - 1, Math.round(((px - L) / (W - L - R)) * (days.length - 1))));
       cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
-      tip.textContent = short(days[i]) + " · " + (values[i] == null ? "not saved" : fmt(values[i]));
+      tip.textContent = short(days[i]) + " · " + (values[i] == null ? "not saved" : fmt(values[i]))
+        + (second && second.values[i] != null ? ` · ${second.label} ${fmt(second.values[i])}` : "");
       tip.style.left = ((x(i) / W) * box2.width + svg.offsetLeft) + "px";
       tip.style.top = (svg.offsetTop + ((values[i] == null ? T : y(values[i])) / H) * box2.height - 6) + "px";
       tip.hidden = false;
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
-    box.replaceChildren(head, svg, tip);
+    box.replaceChildren(...parts, svg, tip);
+  }
+
+  // One bar per snapshot after a repo's first, the downloads since the one before.
+  function drawBars(box, title, points) {
+    const W = 480, H = 170, L = 34, R = 8, T = 10, B = 22;
+    const total = points.reduce((a, p) => a + p.value, 0);
+    const head = el("div", { class: "head" });
+    head.append(el("h2", {}, title), el("span", { class: "total" }, fmt(total) + " since the first snapshot"));
+    if (!points.length) {
+      box.replaceChildren(head, el("p", { class: "empty" }, "Downloads appear from the second snapshot that counts them; the first is their starting point."));
+      return;
+    }
+    const max = niceMax(Math.max(1, ...points.map((p) => p.value)));
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const slot = (W - L - R) / points.length, bw = Math.max(4, Math.min(28, slot * 0.6));
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title}: ${fmt(total)} over ${points.length} snapshot${points.length === 1 ? "" : "s"}` });
+    for (let i = 0; i <= 4; i++) {
+      const v = (max * i) / 4, yy = y(v);
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)", "stroke-width": 1 }));
+      const t = svgEl("text", { x: L - 6, y: yy + 3, "text-anchor": "end" }); t.textContent = fmt(v); svg.append(t);
+    }
+    const every = Math.ceil(points.length / 8);
+    points.forEach((p, i) => {
+      const cx = L + slot * (i + 0.5);
+      const bar = svgEl("rect", { x: cx - bw / 2, y: y(p.value), width: bw, height: Math.max(0, y(0) - y(p.value)), fill: "var(--accent)", rx: 2 });
+      const tt = svgEl("title"); tt.textContent = `${short(p.from)} to ${short(p.to)} · ${fmt(p.value)}`; bar.append(tt);
+      svg.append(bar);
+      if ((points.length - 1 - i) % every === 0) {
+        const t = svgEl("text", { x: cx, y: H - 6, "text-anchor": "middle" }); t.textContent = short(p.to); svg.append(t);
+      }
+    });
+    box.replaceChildren(head, svg);
   }
 
   function spark(days, series) {
@@ -240,21 +301,42 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     for (const s of snaps) {
       const day = s.id.slice(0, 10);
       for (const [name, r] of Object.entries(s.data.repos || {})) {
-        if (!repos.has(name)) repos.set(name, { name, views: {}, clones: {}, counts: {}, referrers: {} });
+        if (!repos.has(name)) repos.set(name, { name, views: {}, clones: {}, ci: {}, counts: {}, referrers: {}, downloads: {} });
         const m = repos.get(name);
         m.fork = r.fork; m.archived = r.archived;
         m.counts[day] = [r.stars, r.forks];
         m.referrers[day] = r.referrers || [];
-        for (const key of ["views", "clones"]) {
+        if (r.downloads) m.downloads[day] = r.downloads;
+        for (const key of ["views", "clones", "ci"]) {
           const sp = r[key];
           if (!sp || !sp.from) continue;
-          for (let d = sp.from; d <= sp.to; d = addDays(d, 1)) m[key][d] = (sp.days || {})[d] || [0, 0];
+          for (let d = sp.from; d <= sp.to; d = addDays(d, 1)) m[key][d] = (sp.days || {})[d] || (key === "ci" ? 0 : [0, 0]);
         }
       }
     }
     return [...repos.values()];
   }
 
+  // A day's clones less the CI jobs that checked the repo out, for the days a snapshot counted them; null otherwise.
+  const withoutCI = (r, d) => (d in r.ci ? Math.max(0, (r.clones[d] ? r.clones[d][0] : 0) - r.ci[d]) : null);
+  // Clones without CI over DAYS: each day CI was counted less its jobs, the others in full; null when no day was counted.
+  const sumWithoutCI = (r, days) => {
+    let any = false, s = 0;
+    for (const d of days) { const v = withoutCI(r, d); if (v != null) any = true; s += v != null ? v : (r.clones[d] ? r.clones[d][0] : 0); }
+    return any ? s : null;
+  };
+  // Per snapshot after a repo's first that counted downloads, the downloads since the one before:
+  // each release's rise, and the whole count of a release new since then.
+  function downloadSteps(r) {
+    const ks = Object.keys(r.downloads).sort(), steps = [];
+    for (let i = 1; i < ks.length; i++) {
+      const prev = r.downloads[ks[i - 1]], now = r.downloads[ks[i]];
+      let n = 0;
+      for (const [tag, c] of Object.entries(now)) n += Math.max(0, c - (prev[tag] || 0));
+      steps.push({ from: ks[i - 1], to: ks[i], value: n });
+    }
+    return steps;
+  }
   const sum = (series, days) => days.reduce((a, d) => a + ((series || {})[d] ? series[d][0] : 0), 0);
   const latest = (obj) => { const ks = Object.keys(obj || {}).sort(); return ks.length ? obj[ks[ks.length - 1]] : null; };
   const earliest = (obj) => { const ks = Object.keys(obj || {}).sort(); return ks.length ? obj[ks[0]] : null; };
@@ -284,17 +366,32 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     );
     if (days.length) {
       drawChart($("chart-views"), "Views per day, all repos", days, totals(repos, days, "views"));
-      drawChart($("chart-clones"), "Clones per day, all repos", days, totals(repos, days, "clones"));
+      const counted = days.map((d) => repos.some((r) => d in r.ci));
+      const less = days.map((d, i) => (counted[i] ? repos.reduce((s, r) => { const v = withoutCI(r, d); return s + (v != null ? v : (r.clones[d] ? r.clones[d][0] : 0)); }, 0) : null));
+      drawChart($("chart-clones"), "Clones per day, all repos", days, totals(repos, days, "clones"),
+        counted.some(Boolean) ? { label: "without CI", values: less } : null);
       $("charts").hidden = false;
     }
-    const rows = repos.map((r) => ({ r, views: sum(r.views, days), clones: sum(r.clones, days) }))
+    const steps = new Map();
+    for (const r of repos) for (const s of downloadSteps(r)) {
+      const k = s.to, cur = steps.get(k) || { from: s.from, to: s.to, value: 0 };
+      if (s.from < cur.from) cur.from = s.from;
+      cur.value += s.value; steps.set(k, cur);
+    }
+    if (repos.some((r) => Object.keys(r.downloads).length)) {
+      drawBars($("chart-downloads"), "Release downloads, all repos", [...steps.values()].sort((a, b) => a.to.localeCompare(b.to)));
+      $("chart-downloads").hidden = false;
+      $("charts").hidden = false;
+    }
+    const rows = repos.map((r) => ({ r, views: sum(r.views, days), clones: sum(r.clones, days), less: sumWithoutCI(r, days),
+      dl: Object.keys(r.downloads).length ? downloadSteps(r).reduce((a, s) => a + s.value, 0) : null }))
       .sort((a, b) => b.views - a.views || b.clones - a.clones || a.r.name.localeCompare(b.r.name));
     const tbody = $("rows");
     tbody.replaceChildren();
     const quiet = [];
-    for (const { r, views, clones } of rows) {
+    for (const { r, views, clones, less, dl } of rows) {
       const now = latest(r.counts), first = earliest(r.counts);
-      if (!views && !clones && !(now && first && now[0] !== first[0])) { quiet.push(r.name); continue; }
+      if (!views && !clones && !dl && !(now && first && now[0] !== first[0])) { quiet.push(r.name); continue; }
       const tr = el("tr");
       const name = el("td");
       name.append(el("a", { href: "https://github.com/" + r.name, target: "_blank", rel: "noopener" }, label(r.name)));
@@ -306,11 +403,12 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       sp.append(spark(days, r.views || {}));
       const refs = latest(r.referrers) || [];
       const ref = el("td", { class: "ref" }, refs.length ? `${refs[0][0]} · ${fmt(refs[0][1])}` : "–");
-      tr.append(name, stars, el("td", { class: "n" }, fmt(views)), el("td", { class: "n" }, fmt(clones)), sp, ref);
+      tr.append(name, stars, el("td", { class: "n" }, fmt(views)), el("td", { class: "n" }, fmt(clones)),
+        el("td", { class: "n" }, less == null ? "–" : fmt(less)), el("td", { class: "n" }, dl == null ? "–" : fmt(dl)), sp, ref);
       tbody.append(tr);
     }
     if (quiet.length) {
-      $("quiet-sum").textContent = `${quiet.length} repo${quiet.length === 1 ? "" : "s"} with no views, clones or new stars`;
+      $("quiet-sum").textContent = `${quiet.length} repo${quiet.length === 1 ? "" : "s"} with no views, clones, downloads or new stars`;
       $("quiet-list").textContent = quiet.map(label).join(", ");
       $("quiet").hidden = false;
     } else $("quiet").hidden = true;
@@ -320,8 +418,10 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     for (const s of [...snaps].reverse()) {
       const li = el("li");
       li.append(el("span", { class: "d" }, s.id.slice(0, 16).replace("T", " ") + " UTC"));
-      const missing = s.data.missing || [];
-      li.append(document.createTextNode(`${fmt(Object.keys(s.data.repos || {}).length)} repos read` + (missing.length ? `; not read: ${missing.map((m) => label(m.name) + " (" + m.reason + ")").join(", ")}` : "")));
+      const missing = s.data.missing || [], partial = s.data.partial || [];
+      li.append(document.createTextNode(`${fmt(Object.keys(s.data.repos || {}).length)} repos read`
+        + (missing.length ? `; not read: ${missing.map((m) => label(m.name) + " (" + m.reason + ")").join(", ")}` : "")
+        + (partial.length ? `; ${partial.map((m) => m.what + " not read for " + label(m.name) + " (" + m.reason + ")").join(", ")}` : "")));
       list.append(li);
     }
     $("snaps").hidden = !snaps.length;

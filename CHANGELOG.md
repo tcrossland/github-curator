@@ -5,6 +5,7 @@ What changed for someone using the plugin, newest first. A Claude Code session k
 ## Unreleased
 
 - `person` says who a GitHub user is and whether they're worth following, for any login you name, such as the owner of a library you depend on. It reads their public profile and repos, names the project each fork continues, and checks who maintains the repos the account is known for, from the commits and who merged the recent pull requests, since a repo under one account can be kept up by someone else. The verdict gives its reason, and says when watching one repo's releases would serve you better than following, or who to follow instead when someone else maintains the repo. `field:OWNER/REPO` or `field:"words"` also judges whether their work is in your field. It follows, stars and watches no one.
+- The Traffic history page shows clones without CI beside the total, since GitHub counts each Actions job that checks a repo out as a clone, and charts the downloads of your releases' files between snapshots. Each repo's row gains both columns. These reads count against GitHub's rate limit, and the snapshot reports how many calls it made. Snapshots saved before this chart as they did.
 
 ## 0.10.0 (2026-11-29)
 

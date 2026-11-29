@@ -63,6 +63,16 @@ class DocTest(unittest.TestCase):
         d = traffic.doc({"taken": "2026-11-20T00:00:00+00:00", "repos": [raw_repo("me/new", [], [])]})
         self.assertEqual(d["repos"]["me/new"]["views"], {"from": None, "to": None, "days": {}})
         self.assertEqual(d["missing"], [])
+        self.assertNotIn("ci", d["repos"]["me/new"])
+        self.assertNotIn("downloads", d["repos"]["me/new"])
+
+    def test_a_repo_keeps_its_checkout_jobs_and_downloads(self):
+        r = raw_repo("me/a", daily(5, [1]), daily(5, [3]))
+        r["ci"] = {"from": "2026-11-05", "to": "2026-11-05", "jobs": {"2026-11-05": 2}}
+        r["downloads"] = {"v1": 4}
+        d = traffic.doc({"taken": "2026-11-20T00:00:00+00:00", "repos": [r]})["repos"]["me/a"]
+        self.assertEqual(d["ci"], {"from": "2026-11-05", "to": "2026-11-05", "days": {"2026-11-05": 2}})
+        self.assertEqual(d["downloads"], {"v1": 4})
 
     def test_a_hand_snapshot_with_no_missing_list_still_converts(self):
         raw = {"taken": "2026-11-20T17:04:41+00:00", "repos": [raw_repo("me/a", daily(5, [1]), daily(5, [0]))]}
@@ -86,6 +96,8 @@ class SnapshotTest(unittest.TestCase):
                 return {"count": 1, "uniques": 1, "views": daily(5, [1])}, None
             if path.endswith("/clones"):
                 return {"count": 0, "uniques": 0, "clones": daily(5, [0])}, None
+            if "/releases?" in path:
+                return [], None
             return [{"referrer": "github.com", "count": 1, "uniques": 1}], None
 
         repos = [{"name": "me/zeta", "fork": False, "archived": False, "stars": 0, "forks": 0},
@@ -93,8 +105,81 @@ class SnapshotTest(unittest.TestCase):
         raw = traffic.snapshot(repos, read=read)
         self.assertEqual([r["name"] for r in raw["repos"]], ["me/zeta"])
         self.assertEqual(raw["missing"], [{"name": "me/private-now", "reason": "gh: Resource not accessible by integration (HTTP 403)"}])
+        # No clones, so no CI jobs are read; the releases are read for every repo whose traffic was.
         self.assertEqual(calls, ["repos/me/private-now/traffic/views", "repos/me/zeta/traffic/views",
-                                 "repos/me/zeta/traffic/clones", "repos/me/zeta/traffic/popular/referrers"])
+                                 "repos/me/zeta/traffic/clones", "repos/me/zeta/traffic/popular/referrers",
+                                 "repos/me/zeta/releases?per_page=100&page=1"])
+        self.assertEqual(raw["calls"], 1)
+        self.assertEqual(raw["repos"][0]["downloads"], {})
+        self.assertNotIn("ci", raw["repos"][0])
+
+    def fake(self, runs, jobs, releases, refuse=()):
+        """A stand-in read: RUNS a list of runs, JOBS {run id: jobs}, RELEASES a list; any path starting with one in REFUSE fails."""
+        calls = []
+
+        def read(path):
+            calls.append(path)
+            if any(path.startswith(r) for r in refuse):
+                return None, "gh: Resource not accessible by integration (HTTP 403)"
+            page = int(path.rsplit("page=", 1)[1]) if "page=" in path else 1
+            if path.endswith("/views"):
+                return {"count": 0, "uniques": 0, "views": []}, None
+            if path.endswith("/clones"):
+                return {"count": 9, "uniques": 3, "clones": daily(5, [4, 5])}, None
+            if path.endswith("/referrers"):
+                return [], None
+            chunk = lambda items: items[(page - 1) * 100:page * 100]
+            if "/actions/runs?" in path:
+                return {"total_count": len(runs), "workflow_runs": chunk(runs)}, None
+            if "/jobs?" in path:
+                return {"jobs": chunk(jobs[int(path.split("/runs/")[1].split("/")[0])])}, None
+            if "/releases?" in path:
+                return chunk(releases), None
+            raise AssertionError(path)
+        return read, calls
+
+    def job(self, started, *steps):
+        return {"started_at": started, "steps": [{"name": s} for s in steps]}
+
+    def test_ci_jobs_count_each_attempt_s_checkout_jobs_per_day_within_the_clones_span(self):
+        runs = [{"id": 1, "created_at": "2026-11-05T09:00:00Z"}, {"id": 2, "created_at": "2026-11-06T09:00:00Z"},
+                {"id": 3, "created_at": "2026-11-07T00:10:00Z"}]
+        jobs = {1: [self.job("2026-11-05T09:01:00Z", "Set up job", "Run actions/checkout@v4", "Test"),
+                    self.job("2026-11-05T09:30:00Z", "Set up job", "Run actions/checkout@v4"),
+                    self.job(None, "Set up job", "Lint")],
+                2: [self.job("2026-11-06T09:01:00Z", "Checkout code")],
+                3: [self.job("2026-11-07T00:11:00Z", "Run actions/checkout@v4")]}
+        read, calls = self.fake(runs, jobs, [])
+        raw = traffic.snapshot([{"name": "me/a", "fork": False, "archived": False, "stars": 0, "forks": 0}], read=read)
+        # The job on 2026-11-07 is after the last day GitHub gave clones for, so it isn't counted yet.
+        self.assertEqual(raw["repos"][0]["ci"], {"from": "2026-11-05", "to": "2026-11-06", "jobs": {"2026-11-05": 2, "2026-11-06": 1}})
+        self.assertIn("repos/me/a/actions/runs?created=>=2026-11-05&per_page=100&page=1", calls)
+        self.assertIn("repos/me/a/actions/runs/1/jobs?filter=all&per_page=100&page=1", calls)
+        self.assertEqual(raw["calls"], 5)
+
+    def test_every_page_of_runs_is_read(self):
+        runs = [{"id": i, "created_at": "2026-11-05T09:00:00Z"} for i in range(150)]
+        jobs = {i: [self.job("2026-11-05T09:01:00Z", "Run actions/checkout@v4")] for i in range(150)}
+        read, calls = self.fake(runs, jobs, [])
+        raw = traffic.snapshot([{"name": "me/a", "fork": False, "archived": False, "stars": 0, "forks": 0}], read=read)
+        self.assertEqual(raw["repos"][0]["ci"]["jobs"], {"2026-11-05": 150})
+        self.assertIn("repos/me/a/actions/runs?created=>=2026-11-05&per_page=100&page=2", calls)
+
+    def test_downloads_sum_each_release_s_assets_and_keep_only_releases_with_any(self):
+        releases = [{"tag_name": "v2", "assets": [{"download_count": 3}, {"download_count": 4}]},
+                    {"tag_name": "v1", "assets": [{"download_count": 0}]}, {"tag_name": "v0", "assets": []}]
+        read, _ = self.fake([], {}, releases)
+        raw = traffic.snapshot([{"name": "me/a", "fork": False, "archived": False, "stars": 0, "forks": 0}], read=read)
+        self.assertEqual(raw["repos"][0]["downloads"], {"v2": 7})
+
+    def test_a_refused_read_of_ci_or_downloads_keeps_the_repo_s_traffic(self):
+        read, _ = self.fake([], {}, [], refuse=("repos/me/a/actions/", "repos/me/a/releases"))
+        raw = traffic.snapshot([{"name": "me/a", "fork": False, "archived": False, "stars": 0, "forks": 0}], read=read)
+        self.assertEqual([r["name"] for r in raw["repos"]], ["me/a"])
+        self.assertNotIn("ci", raw["repos"][0])
+        self.assertNotIn("downloads", raw["repos"][0])
+        self.assertEqual([(p["what"], p["reason"][-10:]) for p in raw["partial"]], [("CI jobs", "(HTTP 403)"), ("downloads", "(HTTP 403)")])
+        self.assertEqual(traffic.doc(raw)["partial"], raw["partial"])
 
     def test_the_repo_list_reads_gh_s_tsv(self):
         repos = traffic.read_repos("me/a\tfalse\ttrue\t14\t2\nnot a repo line\nme/b\ttrue\tfalse\t0\t0\n")
@@ -107,6 +192,9 @@ class SnapshotTest(unittest.TestCase):
             (tmp / "views.json").write_text(json.dumps({"count": 3, "uniques": 2, "views": daily(5, [0, 3])}))
             (tmp / "clones.json").write_text(json.dumps({"count": 1, "uniques": 1, "clones": daily(5, [1, 0])}))
             (tmp / "refs.json").write_text("[]")
+            (tmp / "runs.json").write_text(json.dumps({"total_count": 1, "workflow_runs": [{"id": 7, "created_at": "2026-11-05T08:00:00Z"}]}))
+            (tmp / "jobs.json").write_text(json.dumps({"jobs": [{"started_at": "2026-11-05T08:01:00Z", "steps": [{"name": "Run actions/checkout@v4"}]}]}))
+            (tmp / "releases.json").write_text(json.dumps([{"tag_name": "v1", "assets": [{"download_count": 5}]}]))
             gh = tmp / "gh"
             gh.write_text(
                 "#!/bin/sh\n"
@@ -116,6 +204,9 @@ class SnapshotTest(unittest.TestCase):
                 f'  repos/me/a/traffic/views) cat "{tmp}/views.json" ;;\n'
                 f'  repos/me/a/traffic/clones) cat "{tmp}/clones.json" ;;\n'
                 f'  repos/me/a/traffic/popular/referrers) cat "{tmp}/refs.json" ;;\n'
+                f'  "repos/me/a/actions/runs?created=>=2026-11-05&per_page=100&page=1") cat "{tmp}/runs.json" ;;\n'
+                f'  "repos/me/a/actions/runs/7/jobs?filter=all&per_page=100&page=1") cat "{tmp}/jobs.json" ;;\n'
+                f'  "repos/me/a/releases?per_page=100&page=1") cat "{tmp}/releases.json" ;;\n'
                 '  *) echo "unexpected: $*" >&2; exit 2 ;;\n'
                 'esac\n')
             gh.chmod(0o755)
@@ -124,13 +215,17 @@ class SnapshotTest(unittest.TestCase):
             script = str(DIR / "traffic.py")
             out = subprocess.run([sys.executable, "-I", script, "snapshot", "repos.tsv", "raw.json"],
                                  cwd=tmp, env=env, capture_output=True, text=True, check=True)
-            self.assertEqual(out.stdout.strip(), "1 repos read, 1 not read; 3 views and 1 clones in the days GitHub gave")
+            self.assertEqual(out.stdout.strip(), "1 repos read, 1 not read; 3 views and 1 clones in the days GitHub gave; "
+                             "1 CI jobs checked a repo out; 5 release downloads so far; "
+                             "0 reads of CI jobs or downloads refused; 3 calls against the rate limit")
             out = subprocess.run([sys.executable, "-I", script, "doc", "raw.json", "doc.json"],
                                  cwd=tmp, env=env, capture_output=True, text=True, check=True)
             doc = json.loads((tmp / "doc.json").read_text())
         self.assertRegex(out.stdout, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\t\d+ bytes\t1 repos\n$")
         self.assertEqual(doc["repos"]["me/a"]["views"]["days"], {"2026-11-06": [3, 1]})
         self.assertEqual(doc["missing"], [{"name": "me/gone", "reason": "gh: Not Found (HTTP 404)"}])
+        self.assertEqual(doc["repos"]["me/a"]["ci"]["days"], {"2026-11-05": 1})
+        self.assertEqual(doc["repos"]["me/a"]["downloads"], {"v1": 5})
 
 
 @unittest.skipUnless(shutil.which("jq"), "jq is needed to stand in for gh's --jq")
