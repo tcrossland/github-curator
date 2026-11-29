@@ -11,6 +11,8 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 | [Launch drafts](#launch-drafts) | Later | New skill | M | todo |
 | [Benchmark against good practice](#benchmark-against-good-practice) | Later | Scorecard panel | L | todo |
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | Later | Route | S | todo |
+| [Clones without CI](#clones-without-ci) | Later | Traffic | M | todo |
+| [Release downloads](#release-downloads) | Later | Traffic | M | todo |
 | [Traffic history](#traffic-history) | Waiting on time | New skill and scheduled task | M | in progress |
 
 Sizes: S is an hour or two, M is a session, L is several sessions. Change Status to `in progress` when work starts. How to close an item is in the working agreement in [CLAUDE.md](../CLAUDE.md#working-agreement).
@@ -70,6 +72,22 @@ A claude.ai session's `gh` reads only the repos attached to it, so a first triag
 Decide whether a skill should read through it on claude.ai, and for which reads: forks' parents first. A skill that uses it keeps the email addresses out of everything it writes and calls none of its write tools.
 
 **Done when** `docs/design.md` records the decision and its reason, and, if it's yes, a first triage on claude.ai reads its forks' parents through the connector, attaching fewer repos than it does today.
+
+### Clones without CI
+
+GitHub's clone counts include CI: each Actions job that checks the repo out seems to count as a clone (`docs/github-facts.md`, "Traffic and the rate limit"). A repo with busy CI then looks more used than it is. On 2026-11-29 checkouts were 259 of one repo's 837 clones over 14 days. The snapshot could count, for each repo and day, the Actions jobs with an `actions/checkout` step, from `actions/runs` and each run's `jobs`, and the page could chart clones without CI beside the total.
+
+Unlike the traffic calls, these count against the rate limit: one for each page of runs and one for each run (a `runs` call raised `core.used` by 1, seen 2026-11-29). A repo with 153 runs in 14 days costs about 160 calls a week. A step given its own `name` hides its `uses`, so a job whose checkout step is named differently isn't counted; on 2026-11-29, 45 of one repo's 304 jobs showed no step named for checkout. Whether `actions/runs` answers on claude.ai for an attached repo is **unverified**.
+
+**Done when** the document stores each day's checkout jobs per repo, the page charts clones without CI, older snapshots without the field still chart as before, the page's `traffic-page` version is raised, and a test covers the count with a stand-in `gh`.
+
+### Release downloads
+
+Views and clones miss a project people install from its releases. `releases` gives each asset's `download_count`, a running total (seen 2026-11-29: 2, 1 and 2 for the last three zips of a release). A weekly snapshot could store each release's totals, and the page could chart the downloads between snapshots, per repo and in all.
+
+It's one call per repo, or more for a repo with over 100 releases, and these count against the rate limit too. The count covers assets uploaded to a release, not the source archives GitHub generates (**unverified**). Whether `releases` answers on claude.ai for an attached repo is **unverified**.
+
+**Done when** the document stores each release's asset totals, the page charts downloads between snapshots with a repo's first snapshot as its baseline, the page's `traffic-page` version is raised, and a test covers the totals with a stand-in `gh`.
 
 ## Waiting on time
 
