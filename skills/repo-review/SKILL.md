@@ -1,7 +1,7 @@
 ---
 name: "repo-review"
 description: "Review the user's GitHub repo or a README draft: recommend keep, publish, archive, make private or delete, and whether to feature it; check it and publish a scorecard. Modes: quick, triage, portfolio, profile."
-argument-hint: "[repo | folder | file] [for:employers|users|researchers] · quick [repos…]: a glance · triage [public|private|own|forks|archived|org:NAME]: sort by action · portfolio [repos…]: full review of each · profile: your bio, pins and profile README · no-publish"
+argument-hint: "[repo | folder | file] [for:employers|users|researchers] · quick [repos…]: a glance · triage [public|private|own|forks|archived|org:NAME] [domains:DOMAIN,…]: sort by action · portfolio [repos…]: full review of each · profile: your bio, pins and profile README · no-publish"
 ---
 
 # Repo review
@@ -13,7 +13,7 @@ For a repo, the review also recommends what to do with it, whether to feature it
 There are five ways to run it:
 - **One draft**: the arguments are a repo, a local clone's folder, a file, a doc link or pasted text. Run Steps 1 to 6.
 - **Portfolio**: the arguments start with `portfolio`, or `overview`, its old name, optionally followed by repos. Run Steps 1 to 4 for each repo, one repo at a time (publishing each repo's scorecard as usual), then Step 7. Step 7 and how a portfolio run logs its time are in [portfolio.md](portfolio.md) beside this file: read it before starting, and only in this mode.
-- **Triage**: the arguments start with `triage`, optionally followed by filters (`public`, `private`, `own`, `forks`, `archived`, or `org:NAME` for an organisation's repos). Run Step 8 only, from [triage.md](triage.md) beside this file, read only in this mode: a quick pass over many repos from GitHub's API, without cloning or the seven questions, that sorts out the clear cases and names the repos worth a full review.
+- **Triage**: the arguments start with `triage`, optionally followed by filters (`public`, `private`, `own`, `forks`, `archived`, or `org:NAME` for an organisation's repos), and optionally `domains:DOMAIN,DOMAIN`, the email domains the user has committed under. Run Step 8 only, from [triage.md](triage.md) beside this file, read only in this mode: a quick pass over many repos from GitHub's API, without cloning or the seven questions, that sorts out the clear cases and names the repos worth a full review.
 - **Quick**: the arguments start with `quick`, optionally followed by repos. Run Step 9 only, from [quick.md](quick.md) beside this file, read only in this mode: an at-a-glance review of many repos from GitHub's search and each README, answering Hook, Findable and Getting started, on one page with a row per repo.
 - **Profile**: the arguments start with `profile`. Run Step 10 only, from [profile.md](profile.md) beside this file, read only in this mode: a check of the user's own profile (the bio, the pins and the profile README), which pins to change, ranked from the feature calls of their existing scorecards, and a draft profile README and bio.
 

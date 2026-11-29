@@ -6,7 +6,6 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
-| [Author identities](#author-identities) | 0.10.0 | Feature | S | todo |
 | [Clones without CI](#clones-without-ci) | 0.11.0 | Traffic | M | todo |
 | [Release downloads](#release-downloads) | 0.11.0 | Traffic | M | todo |
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | Later | Route | S | todo |
@@ -19,15 +18,7 @@ Sizes: S is an hour or two, M is a session, L is several sessions. Change Status
 
 ## Next
 
-The next two releases, each under its version, in the order to do them.
-
-### 0.10.0
-
-#### Author identities
-
-Let the user list their past commit email domains, kept outside the plugin (in their instructions or memory, as `contributions` takes their employers), so triage can tell their unlinked commits from other people's without asking. Triage's fork step reads each commit's author name and email domain from git, so the list would let it mark those commits as the user's.
-
-**Done when** triage reads the list and marks matching commits as the user's.
+The next release, under its version, in the order to do it.
 
 ### 0.11.0
 
