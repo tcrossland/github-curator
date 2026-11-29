@@ -2,6 +2,10 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
+## Unreleased
+
+- Triage no longer takes a repo GitHub lists with a size of 0 as empty, since GitHub gives that size to repos that hold commits too, such as an organisation's `.github` repo holding only its profile README. It checks with git that the repo has no commits before calling it a clear delete, and sends one git can't read to review.
+
 ## 0.12.0 (2026-11-29)
 
 - The Traffic history page folds its list of snapshots away, under a line that says how many there are; open it to see each one. The next `traffic` run brings an existing page up to date.

@@ -46,7 +46,12 @@ From the listing, for each repo: `private`, `fork`, `archived`, `pushed_at`, `st
   gh api --paginate 'search/issues?q=author:OWNER+type:pr+-user:OWNER&per_page=100' --jq '.items[] | [(.repository_url | sub(".*/repos/"; "")), .state, ((.pull_request.merged_at // "")[:10]), .title] | @tsv' > prs.tsv
   ```
   Each line is a pull request: the repo it went to, its state, the date it was merged (empty when it wasn't) and its title. Take each fork's from the lines for its parent. Search returns at most 1000 results, so if `prs.tsv` has 1000 lines, say in the footer that a fork's pull requests may be missing. If `gh` stops with an error, a page was refused: say so in the footer, and use the lines it wrote. Count the searches for the `Forks` row.
-- **Each repo of the user's own**: the first lines of its README, read as in Similar repos, and whether it says the project is unmaintained or archived. Skip it for an empty repo (`size` 0). When `license` is null, add the signal "no licence"; when its `spdx_id` is `NOASSERTION`, add "licence not recognised by GitHub". A fork's licence is its parent's, so leave it out for forks.
+- **Each repo with `size` 0**: GitHub also gives a `size` of 0 to repos that hold commits, so check with git whether it has any (for a private repo in Claude Code, with `gh`'s login before `ls-remote`, as at the top of `SKILL.md`; on claude.ai, once attached):
+  ```sh
+  refs=$(git ls-remote "https://github.com/OWNER/REPO.git") && { [ -n "$refs" ] && echo "OWNER/REPO: not empty" || echo "OWNER/REPO: empty"; } || echo "OWNER/REPO: unread"
+  ```
+  `empty` means it has no branch or tag at all, and only that makes a repo empty below. `not empty` adds the signal "`size` 0, but it holds commits", and the repo is read like any other. `unread` means git couldn't read it: it goes to review, with the signal "`size` 0, emptiness unread" and the question of what stopped git.
+- **Each repo of the user's own**: the first lines of its README, read as in Similar repos, and whether it says the project is unmaintained or archived. Skip it for a repo the check above found empty. When `license` is null, add the signal "no licence"; when its `spdx_id` is `NOASSERTION`, add "licence not recognised by GitHub". A fork's licence is its parent's, so leave it out for forks.
 
 - **Stars**: other people's stars are `stargazers_count`, less one when the repo is in `starred.txt`: write "3 stars, one yours" or "1 star, yours", and "no stars" for none. Where the rules below ask whether anyone else has starred a repo, and in every reason, use other people's stars only. When it couldn't be read who gave a repo's single star, write "1 star, possibly yours": count it as someone else's for a clear delete, which then doesn't apply, but never give it as a reason on its own.
 
@@ -55,7 +60,7 @@ Write each repo's signals as short facts, as in The recommendation.
 ## Sorting
 
 Give each repo a provisional action from The recommendation, and mark it `clear` or `review`:
-- **clear delete**: an empty repo (`size` 0); or a fork with no commits beyond its parent, that nobody else has starred, forked or opened an issue on, and that isn't pinned. Nothing of the user's is lost.
+- **clear delete**: an empty repo (one the check above found empty); or a fork with no commits beyond its parent, that nobody else has starred, forked or opened an issue on, and that isn't pinned. Nothing of the user's is lost.
 - **likely delete, to review**: a fork whose commits beyond its parent look like the ones the user's merged pull requests already brought upstream. The work survives in the parent, but the full review should confirm nothing else is in the fork.
 - **review**: everything else, with the likeliest action and the question the full review has to answer ("does the README say what the changes were for?", "worth publishing?"). A repo whose parent or commits couldn't be read, or that wasn't attached, is here too, with the question of what stopped it. When the repo has no licence and the likeliest action is keep, publish or archive, say in the question that one is needed: the full review fails Getting started without it, and every checklist before archiving, publishing or featuring asks for one. Triage never settles keep, publish, archive, make-private or feature: each depends on the page and the work, which only the full review reads.
 

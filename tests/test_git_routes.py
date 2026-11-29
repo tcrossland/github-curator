@@ -2,8 +2,9 @@
 
 The git commands in skills/repo-review/SKILL.md (a fork's commits beyond its parent,
 by `refs/parent/`; a README's opening, by `sparse-checkout`; the full history before
-the secrets scan, by `--unshallow`) run as written against
-local repos served over file://. The searches in triage.md (pull requests, by
+the secrets scan, by `--unshallow`), and the check in triage.md of whether a repo
+of size 0 is empty (by `ls-remote`), run as written against local repos served
+over file://. The searches in triage.md (pull requests, by
 `-user:OWNER`) and in skills/stargazers/SKILL.md (the claude.ai listing, by
 `search/repositories?q=user:LOGIN`) run with a stand-in gh that checks its arguments
 and applies the command's own --jq to each page. Run: python3 -m unittest discover tests
@@ -243,6 +244,45 @@ class ReadmeTest(unittest.TestCase):
         out = run_sh(script, self.work)
         self.assertNotEqual(out.returncode, 0)
         self.assertEqual(out.stdout, "")
+
+
+@unittest.skipUnless(shutil.which("git"), "git is needed")
+class EmptyRepoTest(unittest.TestCase):
+    """Triage's check of a repo the listing gives a size of 0: only one with no refs is empty."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def check(self, repo, shell="sh"):
+        script = line(TRIAGE, "ls-remote").replace("https://github.com/OWNER/REPO.git", f"file://{repo}") \
+            .replace("OWNER/REPO", "o/r")
+        out = subprocess.run([shell, "-c", script], cwd=self.tmp, env=GIT_ENV, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+    def test_a_repo_with_no_commits_is_empty(self):
+        self.assertEqual(self.check(new_repo(self.tmp / "repo", "main")), "o/r: empty\n")
+
+    def test_a_repo_with_one_small_file_is_not_empty(self):
+        repo = new_repo(self.tmp / "repo", "main")
+        commit(repo, "profile/README.md", "# Org\n", "docs(profile): add the profile README")
+        self.assertEqual(self.check(repo), "o/r: not empty\n")
+
+    def test_a_repo_whose_only_branch_is_not_the_default_is_not_empty(self):
+        repo = new_repo(self.tmp / "repo", "main")
+        git(repo, "switch", "-q", "-c", "draft")
+        commit(repo, "a.txt", "a\n", "Add a")
+        self.assertEqual(self.check(repo), "o/r: not empty\n")
+
+    def test_a_repo_git_cannot_read_is_unread_not_empty(self):
+        self.assertEqual(self.check(self.tmp / "gone"), "o/r: unread\n")
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is needed")
+    def test_zsh_gives_the_same_answers(self):
+        # Claude Code on a Mac runs commands in zsh.
+        self.assertEqual(self.check(new_repo(self.tmp / "repo", "main"), "zsh"), "o/r: empty\n")
+        self.assertEqual(self.check(self.tmp / "gone", "zsh"), "o/r: unread\n")
 
 
 def stand_in_gh(bindir, expected_args, pages, refuse=False):
