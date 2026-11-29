@@ -6,7 +6,6 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
-| [`person` on claude.ai](#person-on-claudeai) | 0.11.0 | Check | S | todo |
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | Later | Route | S | todo |
 | [Links between the pages](#links-between-the-pages) | Later | Pages | M | todo |
 | [Launch drafts](#launch-drafts) | Later | New skill | M | todo |
@@ -19,13 +18,7 @@ Sizes: S is an hour or two, M is a session, L is several sessions. Change Status
 
 The next release, under its version, in the order to do it.
 
-### 0.11.0
-
-#### `person` on claude.ai
-
-`person` has run only in Claude Code. On claude.ai it relies on three routes no chat has tried for someone else's account: repository search for another user's repos, the profile page and a fork's page by WebFetch, and the git route for who maintains a repo (`docs/github-facts.md` marks the search **unverified**). A chat prompt for the user to paste: run `/github-curator:person gerrymanoim`, print the HTTP status of the search and of `users/gerrymanoim`, and paste the git route's output for `gerrymanoim/exchange_calendars`.
-
-**Done when** the facts table records what each route gave on claude.ai, and the skill's steps match it.
+Nothing is scheduled for the next release; take the next item from Later.
 
 ## Later
 
