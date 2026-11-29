@@ -2,7 +2,7 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
-## Unreleased
+## 0.12.0 (2026-11-29)
 
 - The Traffic history page folds its list of snapshots away, under a line that says how many there are; open it to see each one. The next `traffic` run brings an existing page up to date.
 
