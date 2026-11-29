@@ -72,6 +72,8 @@ Started, and waiting on a date before it can close.
 
 ### Traffic history
 
-The `traffic` skill and its weekly task have shipped, and snapshots of every public repo were saved by hand on 2026-11-23 and 2026-11-29. The weekly task on claude.ai can't yet save what the skill now does: it runs the plugin version uploaded when it was created, so it has no `orgs:`, clones without CI or release downloads, and it reads only the repos attached in the chat that created it, which miss the repos made public since. `traffic schedule` won't make a second task. So once the current release is uploaded to claude.ai, delete the task, then in one chat attach every public repo, the named organisations' included (each organisation needs the Claude GitHub App installed), and run `traffic schedule` there with the same `orgs:` words.
+The `traffic` skill has shipped. By 2026-11-29 the page held ten snapshots, all saved by hand: one of them includes the organisations' repos, and none has CI jobs or release downloads yet.
 
-**Done when** two weekly snapshots taken by the task on its schedule hold every public repo, the organisations' included, with CI jobs and downloads charted on the page.
+The weekly snapshot now runs as a scheduled task in the Claude desktop app, not on claude.ai. Claude Code's `gh` reads every repo the user can push to, the organisations' included, without attaching any, while a claude.ai task reads only the repos attached in the chat that created it. The desktop task runs only while the app is open, and a missed run happens at the next launch. Its prompt passes the same `orgs:` words as the snapshot that included them. The claude.ai task is to be deleted, so that each week saves one snapshot.
+
+**Done when** two weekly snapshots taken by the desktop task on its schedule hold every public repo, the organisations' included, with CI jobs and downloads charted on the page.
