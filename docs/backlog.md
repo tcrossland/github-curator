@@ -6,7 +6,6 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
-| [AI-authored commits in `person`](#ai-authored-commits-in-person) | 0.11.1 | Fix | S | todo |
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | 0.12.0 | Route | S | todo |
 | [Links between the pages](#links-between-the-pages) | Later | Pages | M | todo |
 | [Benchmark against good practice](#benchmark-against-good-practice) | Later | Scorecard panel | L | todo |
@@ -18,16 +17,6 @@ Sizes: S is an hour or two, M is a session, L is several sessions. Change Status
 ## Next
 
 The next releases, under their versions, in the order to do them.
-
-### 0.11.1
-
-#### AI-authored commits in `person`
-
-`person` judges who maintains a repo from who made and who landed its commits. Coding agents now author commits under their own name: on 2026-11-29 most of the last 15 commits on `gerrymanoim/exchange_calendars` named "Claude" as their author, and a maintainer landed each of them (`docs/github-facts.md`). The rule "made or landed most of the commits" could then name an agent as the maintainer, or count the person's own agent-written commits against them.
-
-Count a commit whose author is a coding agent's name (such as Claude, Copilot or Codex) to whoever landed it, and say in the reply that some commits were agent-written.
-
-**Done when** the maintainer step names the committer for a repo whose recent commits an agent authored, and a test of the git route with such commits shows it.
 
 ### 0.12.0
 

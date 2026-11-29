@@ -4,6 +4,7 @@ What changed for someone using the plugin, newest first. A Claude Code session k
 
 ## Unreleased
 
+- `person` marks a coding agent, such as Claude or Copilot, that commits under its own name, and counts its commits to whoever landed or merged them, so an agent is never named as a repo's maintainer. The reply says how many commits an agent authored.
 - The zip attached to a GitHub release no longer holds a Python bytecode cache (`skills/traffic/__pycache__`) left by the tests that run before it's built. 0.10.0's and 0.11.0's zips carry one; it does nothing.
 
 ## 0.11.0 (2026-11-29)

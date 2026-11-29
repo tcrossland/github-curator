@@ -103,14 +103,23 @@ class GhCommandsTest(unittest.TestCase):
             out, _ = self.run_block("contributors?per_page=100", self.contributors_responses(contributors, latest),
                                     shell=shell, **{"OWNER/REPO": "host/lib", "LOGIN": "host"})
             self.assertEqual([l.split("\t") for l in out.splitlines()], [
-                ["maint", "190", "2026-11-25"], ["host", "64", "2022-02-16"], ["a", "61", "2026-08-09"],
-                ["b", "54", "2019-11-08"], ["c", "38", "none"]], shell)
+                ["maint", "190", "2026-11-25", "-"], ["host", "64", "2022-02-16", "-"], ["a", "61", "2026-08-09", "-"],
+                ["b", "54", "2019-11-08", "-"], ["c", "38", "none", "-"]], shell)
 
     def test_the_person_is_listed_with_0_when_not_among_the_contributors(self):
         contributors = [{"login": "maint", "contributions": 9, "type": "User"}]
         out, _ = self.run_block("contributors?per_page=100", self.contributors_responses(
             contributors, {"maint": "2026-11-25", "Host": None}), **{"OWNER/REPO": "host/lib", "LOGIN": "Host"})
-        self.assertEqual([l.split("\t") for l in out.splitlines()], [["maint", "9", "2026-11-25"], ["Host", "0", "none"]])
+        self.assertEqual([l.split("\t") for l in out.splitlines()], [["maint", "9", "2026-11-25", "-"], ["Host", "0", "none", "-"]])
+
+    def test_a_coding_agent_s_login_is_marked_agent(self):
+        contributors = [{"login": "maint", "contributions": 185, "type": "User"}, {"login": "claude", "contributions": 24, "type": "User"},
+                        {"login": "Copilot", "contributions": 3, "type": "User"}, {"login": "claudette", "contributions": 2, "type": "User"}]
+        out, _ = self.run_block("contributors?per_page=100", self.contributors_responses(
+            contributors, {"maint": "2026-11-25", "claude": "2026-11-27", "Copilot": "2026-11-01", "claudette": "2026-10-01"}),
+            **{"OWNER/REPO": "host/lib", "LOGIN": "maint"})
+        self.assertEqual([[l.split("\t")[0], l.split("\t")[3]] for l in out.splitlines()],
+                         [["maint", "-"], ["claude", "agent"], ["Copilot", "agent"], ["claudette", "-"]])
 
     def test_the_person_below_the_top_five_is_found_whatever_the_case(self):
         contributors = [{"login": f"u{i}", "contributions": 100 - i, "type": "User"} for i in range(6)]
@@ -185,10 +194,20 @@ class GitRouteTest(unittest.TestCase):
         self.commit("Maint", "2026-11-25", "Merge pull request #13 from contributor/fix", committer="GitHub")
         for shell in ("sh", "zsh") if shutil.which("zsh") else ("sh",):
             authors, landed = self.run_block(shell)
-            self.assertEqual(authors, [["3", "Maint", "2026-11-25"], ["2", "Host", "2022-02-16"], ["2", "Contributor", "2026-10-02"]], shell)
+            self.assertEqual(authors, [["3", "Maint", "2026-11-25", "-"], ["2", "Host", "2022-02-16", "-"], ["2", "Contributor", "2026-10-02", "-"]], shell)
             self.assertEqual(landed[:4], [["2026-11-25", "Maint", "Maint"], ["2026-11-01", "Maint", "Maint"],
                                           ["2026-10-02", "Contributor", "unknown"], ["2026-10-01", "Contributor", "Maint"]], shell)
             self.assertEqual(len(landed), 8, shell)
+
+    def test_an_agent_s_commits_are_marked_and_count_to_whoever_landed_them(self):
+        self.commit("Maint", "2026-11-20")
+        self.commit("Claude", "2026-11-25", "Add a calendar", committer="Maint")
+        self.commit("Claude", "2026-11-26", "Fix a holiday", committer="Maint")
+        self.commit("Claude", "2026-11-27", "Pushed by the agent itself", committer="Claude")
+        authors, landed = self.run_block()
+        self.assertEqual(authors, [["3", "Claude", "2026-11-27", "agent"], ["1", "Maint", "2026-11-20", "-"]])
+        self.assertEqual(landed, [["2026-11-27", "Claude", "unknown"], ["2026-11-26", "Claude", "Maint"],
+                                  ["2026-11-25", "Claude", "Maint"], ["2026-11-20", "Maint", "Maint"]])
 
     def test_lists_at_most_15_landed_commits_and_eight_authors(self):
         for i in range(20):
@@ -196,7 +215,7 @@ class GitRouteTest(unittest.TestCase):
         self.commit("Author00", "2026-02-01")
         authors, landed = self.run_block()
         self.assertEqual(len(authors), 8)
-        self.assertEqual(authors[0], ["2", "Author00", "2026-02-01"])
+        self.assertEqual(authors[0], ["2", "Author00", "2026-02-01", "-"])
         self.assertEqual(len(landed), 15)
         self.assertNotIn("@", "\n".join("\t".join(r) for r in authors + landed))
 

@@ -59,13 +59,14 @@ In Claude Code, read the top contributors, each one's latest commit and the last
 r="OWNER/REPO" &&
 gh api "repos/$r/contributors?per_page=100" --jq '[.[] | select(.type != "Bot") | {login, n: .contributions}] as $c | ("LOGIN" | ascii_downcase) as $me |
   $c[:5] + [$c[] | select(.login | ascii_downcase == $me)] + (if any($c[]; .login | ascii_downcase == $me) then [] else [{login: "LOGIN", n: 0}] end) |
-  unique_by(.login | ascii_downcase) | sort_by(-.n) | .[] | [.login, .n] | @tsv' |
-while read -r who n; do
-  printf '%s\t%s\t%s\n' "$who" "$n" "$(gh api "repos/$r/commits?author=$who&per_page=1" --jq '.[0].commit.author.date[:10] // "none"')"
+  unique_by(.login | ascii_downcase) | sort_by(-.n) | .[] |
+  [.login, .n, (if .login | test("^(claude|copilot|codex|devin|jules)$"; "i") then "agent" else "-" end)] | @tsv' |
+while read -r who n kind; do
+  printf '%s\t%s\t%s\t%s\n' "$who" "$n" "$(gh api "repos/$r/commits?author=$who&per_page=1" --jq '.[0].commit.author.date[:10] // "none"')" "$kind"
 done
 ```
 
-Each line is one of the five top contributors, or the person: their login, their commits on the default branch and the date of their latest. The person is always listed, with 0 when they aren't among the first 100 contributors. The `author=` filter misses commits made under an email the account doesn't link, so "none" means none linked to the login, not none at all.
+Each line is one of the five top contributors, or the person: their login, their commits on the default branch, the date of their latest, and `agent` when the login is a coding agent's, `-` when it isn't. The person is always listed, with 0 when they aren't among the first 100 contributors. The `author=` filter misses commits made under an email the account doesn't link, so "none" means none linked to the login, not none at all.
 
 ```sh
 r="OWNER/REPO" &&
@@ -83,13 +84,15 @@ On claude.ai, `repos/OWNER/REPO` is refused for a repo that isn't attached, so r
 ```sh
 d="person/REPO.git" && { [ -d "$d" ] || git clone -q --bare --filter=tree:0 "https://github.com/OWNER/REPO.git" "$d"; } &&
 git -C "$d" log --no-merges --format='%an%x09%ad' --date=short HEAD |
-  awk -F'\t' -v OFS='\t' -v name=1 -v date=2 '$name !~ /\[bot\]$/ {n[$name]++; if (!($name in last)) last[$name] = $date} END {for (a in n) print n[a], a, last[a]}' | sort -rn | head -8 &&
+  awk -F'\t' -v OFS='\t' -v name=1 -v date=2 '$name !~ /\[bot\]$/ {n[$name]++; if (!($name in last)) last[$name] = $date} END {for (a in n) print n[a], a, last[a], (tolower(a) ~ /^(claude|copilot|codex|devin|jules)$/ ? "agent" : "-")}' | sort -rn | head -8 &&
 echo landed &&
 git -C "$d" log -15 --first-parent --format='%ad%x09%an%x09%cn%x09%s' --date=short HEAD |
-  awk -F'\t' -v OFS='\t' -v date=1 -v author=2 -v committer=3 -v subject=4 '{who = $committer; if (who == "GitHub") who = ($subject ~ /^Merge pull request #/) ? $author : "unknown"; print $date, $author, who}'
+  awk -F'\t' -v OFS='\t' -v date=1 -v author=2 -v committer=3 -v subject=4 '{who = $committer; if (who == "GitHub") who = ($subject ~ /^Merge pull request #/) ? $author : "unknown"; if (tolower(who) ~ /^(claude|copilot|codex|devin|jules)$/) who = "unknown"; print $date, $author, who}'
 ```
 
-The first lines are the authors with the most commits on the default branch: the count, the name on their commits and the date of their latest. After `landed`, each line is one of the last 15 commits on the default branch: its date, its author and who landed it, the committer, or for a merge on GitHub the merge's author. A pull request squashed on GitHub records no merger: "unknown". Git gives names, not logins, so match the person by their login or profile name, and say a name may stand for someone with another login. Releases are "Not available" here.
+The first lines are the authors with the most commits on the default branch: the count, the name on their commits, the date of their latest, and `agent` when the name is a coding agent's. After `landed`, each line is one of the last 15 commits on the default branch: its date, its author and who landed it, the committer, or for a merge on GitHub the merge's author. A pull request squashed on GitHub records no merger, and an agent that landed a commit isn't the one who chose to: both are "unknown". Git gives names, not logins, so match the person by their login or profile name, and say a name may stand for someone with another login. Releases are "Not available" here.
+
+A contributor or author marked `agent` is a coding agent, such as Claude, Copilot or Codex, committing under its own name. It never maintains a repo: its commits are the work of whoever landed or merged them, so leave it out when counting who made the commits, and say in the reply how many commits an agent authored.
 
 Then say who maintains each repo, taking the first that fits:
 - **No one** when no commit has landed in the last year: say so, with the date of the latest and who made it.
