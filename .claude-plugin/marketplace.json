@@ -11,7 +11,7 @@
       "source": {
         "source": "github",
         "repo": "tcrossland/github-curator",
-        "ref": "v0.12.0"
+        "ref": "v0.13.0"
       },
       "description": "Recommends what to do with each repo on a GitHub account (keep, publish, archive, make private or delete) on a scorecard that quotes its evidence. It only recommends: it changes no repo and contacts no one."
     }

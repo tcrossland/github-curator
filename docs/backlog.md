@@ -6,7 +6,7 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
-| [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | 0.13.0 | Route | S | todo |
+| [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | 0.14.0 | Route | S | todo |
 | [Links between the pages](#links-between-the-pages) | Later | Pages | M | todo |
 | [Benchmark against good practice](#benchmark-against-good-practice) | Later | Scorecard panel | L | todo |
 | [Launch drafts](#launch-drafts) | Later | New skill | M | todo |
@@ -18,7 +18,7 @@ Sizes: S is an hour or two, M is a session, L is several sessions. Change Status
 
 The next releases, under their versions, in the order to do them.
 
-### 0.13.0
+### 0.14.0
 
 #### The GitHub connector on claude.ai
 
