@@ -4,6 +4,7 @@ What changed for someone using the plugin, newest first. A Claude Code session k
 
 ## Unreleased
 
+- Traffic history shows clones without CI only for the days a snapshot counted CI jobs, as "40 of 60" where those days hold fewer than all of a repo's clones. The next `traffic` run updates an existing page.
 - Triage no longer takes a repo GitHub lists with a size of 0 as empty, since GitHub gives that size to repos that hold commits too, such as an organisation's `.github` repo holding only its profile README. It checks with git that the repo has no commits before calling it a clear delete, and sends one git can't read to review.
 
 ## 0.12.0 (2026-11-29)

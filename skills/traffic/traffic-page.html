@@ -1,6 +1,6 @@
 <title>Traffic history</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="traffic-page" content="4">
+<meta name="traffic-page" content="5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -64,7 +64,7 @@ td:first-child { min-width: 18ch; }
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
 th { font: 500 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); white-space: nowrap; }
-td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
 td a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
 td a:hover, td a:focus-visible { text-decoration: underline; }
 .tag { font: 500 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 6px; margin-left: 6px; white-space: nowrap; }
@@ -86,7 +86,7 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     <h1>Traffic history</h1>
     <p class="meta" id="meta">Reading the saved snapshots…</p>
   </header>
-  <p class="note">GitHub keeps a repo's views, clones and referrers for 14 days. Each weekly snapshot adds those days here, so the trend outlasts the fortnight. The last day is partial until the next snapshot. Counts are GitHub's; unique visitors are left out because they don't add up across days. GitHub counts an Actions job that checks a repo out as a clone, so clones without CI take those jobs away, from the snapshots that counted them. Downloads are of the files attached to releases, counted between one snapshot and the next.</p>
+  <p class="note">GitHub keeps a repo's views, clones and referrers for 14 days. Each weekly snapshot adds those days here, so the trend outlasts the fortnight. The last day is partial until the next snapshot. Counts are GitHub's; unique visitors are left out because they don't add up across days. GitHub counts an Actions job that checks a repo out as a clone, so clones without CI take those jobs away. They cover only the days a snapshot counted the jobs for: 40 of 60 means 40 of the 60 clones on those days. Downloads are of the files attached to releases, counted between one snapshot and the next.</p>
   <div class="state" id="state" hidden></div>
   <div class="charts" id="charts" hidden>
     <div class="chart" id="chart-views"></div>
@@ -178,7 +178,8 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       const key = el("div", { class: "key" });
       const a = el("span"), b = el("span");
       a.append(el("i"), document.createTextNode("all"));
-      b.append(el("i", { class: "second" }), document.createTextNode(second.label + ", " + fmt(second.values.reduce((s, v) => s + (v || 0), 0))));
+      const of = values.reduce((s, v, i) => s + (second.values[i] != null ? v || 0 : 0), 0);
+      b.append(el("i", { class: "second" }), document.createTextNode(second.label + ", " + fmt(second.values.reduce((s, v) => s + (v || 0), 0)) + " of " + fmt(of)));
       key.append(a, b);
       parts.push(key);
     }
@@ -319,12 +320,17 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
 
   // A day's clones less the CI jobs that checked the repo out, for the days a snapshot counted them; null otherwise.
   const withoutCI = (r, d) => (d in r.ci ? Math.max(0, (r.clones[d] ? r.clones[d][0] : 0) - r.ci[d]) : null);
-  // Clones without CI over DAYS: each day CI was counted less its jobs, the others in full; null when no day was counted.
+  // Clones without CI over the DAYS a snapshot counted CI for: { less, of }, OF being all clones on those days; null when none was counted.
   const sumWithoutCI = (r, days) => {
-    let any = false, s = 0;
-    for (const d of days) { const v = withoutCI(r, d); if (v != null) any = true; s += v != null ? v : (r.clones[d] ? r.clones[d][0] : 0); }
-    return any ? s : null;
+    let any = false, less = 0, of = 0;
+    for (const d of days) {
+      const v = withoutCI(r, d);
+      if (v == null) continue;
+      any = true; less += v; of += r.clones[d] ? r.clones[d][0] : 0;
+    }
+    return any ? { less, of } : null;
   };
+  const cloned = (r, d) => !!(r.clones[d] && r.clones[d][0]);
   // Per snapshot after a repo's first that counted downloads, the downloads since the one before:
   // each release's rise, and the whole count of a release new since then.
   function downloadSteps(r) {
@@ -366,10 +372,11 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
     );
     if (days.length) {
       drawChart($("chart-views"), "Views per day, all repos", days, totals(repos, days, "views"));
-      const counted = days.map((d) => repos.some((r) => d in r.ci));
-      const less = days.map((d, i) => (counted[i] ? repos.reduce((s, r) => { const v = withoutCI(r, d); return s + (v != null ? v : (r.clones[d] ? r.clones[d][0] : 0)); }, 0) : null));
+      // A day held by a snapshot has a figure without CI only when every repo cloned that day had its CI jobs counted.
+      const less = days.map((d) => (repos.some((r) => d in r.clones) && repos.every((r) => !cloned(r, d) || d in r.ci)
+        ? repos.reduce((s, r) => s + (withoutCI(r, d) || 0), 0) : null));
       drawChart($("chart-clones"), "Clones per day, all repos", days, totals(repos, days, "clones"),
-        counted.some(Boolean) ? { label: "without CI", values: less } : null);
+        less.some((v) => v != null) ? { label: "without CI", values: less } : null);
       $("charts").hidden = false;
     }
     const steps = new Map();
@@ -404,7 +411,8 @@ ul.snaps .d { font: 500 13px var(--mono); margin-right: 8px; }
       const refs = latest(r.referrers) || [];
       const ref = el("td", { class: "ref" }, refs.length ? `${refs[0][0]} · ${fmt(refs[0][1])}` : "–");
       tr.append(name, stars, el("td", { class: "n" }, fmt(views)), el("td", { class: "n" }, fmt(clones)),
-        el("td", { class: "n" }, less == null ? "–" : fmt(less)), el("td", { class: "n" }, dl == null ? "–" : fmt(dl)), sp, ref);
+        less == null ? el("td", { class: "n" }, "–") : less.of === clones ? el("td", { class: "n" }, fmt(less.less))
+          : el("td", { class: "n", title: "of the clones on the days CI was counted" }, `${fmt(less.less)} of ${fmt(less.of)}`), el("td", { class: "n" }, dl == null ? "–" : fmt(dl)), sp, ref);
       tbody.append(tr);
     }
     if (quiet.length) {
