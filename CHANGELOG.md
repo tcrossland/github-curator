@@ -2,6 +2,10 @@
 
 What changed for someone using the plugin, newest first. A Claude Code session keeps the version it started with, so start a new session after installing an update.
 
+## Unreleased
+
+- A review waits for GitHub's search limit to reset rather than lose similar repos to a refused search, and answers a search made in the last 24 hours from `gh`'s cache, so a re-run the same day searches less. The Similar repos panel is dated by its oldest search.
+
 ## 0.13.0 (2026-12-07)
 
 - Traffic history shows clones without CI only for the days a snapshot counted CI jobs, as "40 of 60" where those days hold fewer than all of a repo's clones. The next `traffic` run updates an existing page.

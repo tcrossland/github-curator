@@ -7,7 +7,7 @@ Ideas for the plugin, grouped by the release they're meant for and in order with
 | Item | Release | Kind | Size | Status |
 |---|---|---|---|---|
 | [The GitHub connector on claude.ai](#the-github-connector-on-claudeai) | 0.14.0 | Route | S | todo |
-| [Similar repos within the search limit](#similar-repos-within-the-search-limit) | 0.14.0 | Rate limit | S | todo |
+| [gh's cache on claude.ai](#ghs-cache-on-claudeai) | 0.14.0 | Route | S | todo |
 | [Links between the pages](#links-between-the-pages) | Later | Pages | M | todo |
 | [Benchmark against good practice](#benchmark-against-good-practice) | Later | Scorecard panel | L | todo |
 | [Launch drafts](#launch-drafts) | Later | New skill | M | todo |
@@ -29,13 +29,11 @@ Decide whether a skill should read through it on claude.ai, and for which reads:
 
 **Done when** `docs/design.md` records the decision and its reason, and, if it's yes, a first triage on claude.ai reads its forks' parents through the connector, attaching fewer repos than it does today.
 
-#### Similar repos within the search limit
+#### gh's cache on claude.ai
 
-Search allows 30 requests a minute (`docs/github-facts.md`), and Similar repos makes one per pair of specific topics and one by words, for every repo in a portfolio run. When a search is refused, the step says so in the panel's `note` and goes on with what it found, so a portfolio run past the limit loses similar repos without anyone choosing to. `gh api rate_limit` costs no request and gives `resources.search.remaining` and `reset`, so the step can wait for the reset, under a minute, before a search that would be refused.
+Similar repos answers a search asked in the last 24 hours from `gh api --cache`, which was checked only in Claude Code (`docs/github-facts.md`). claude.ai's `gh` is 2.89.0 and goes through the session's proxy, so whether it can write its cache there, and whether a cached answer keeps its `Date` there, is **unverified**. If it can't, every search goes to GitHub as before and is counted as one, so nothing breaks, but the cache saves nothing.
 
-`gh api --cache DURATION` would also save repeated searches: the same topic pair across a portfolio's repos, and the same-day re-run after the user's fixes. A fix that changes the topics or the description changes the query, so it misses the cache. In Claude Code with gh 2.106.1 on 2026-12-12, a repeated search answered from the cache without lowering `search.remaining`, and one changed parameter made a fresh request. On claude.ai, whose `gh` was 2.89.0, `--cache` is **unverified**, and each chat starts a fresh VM, so it can help only within one run. A cached result's stars and `pushed_at` can be as old as the cache, so the panel's `asOf` would need the response's date, not the run's; whether a cached response's `Date` header gives it is **unverified**.
-
-**Done when** Similar repos reads `search.remaining` before each search and waits for `reset` when it's 0, rather than dropping the search; caches its searches, with the lifetime and the search count's handling of cache hits recorded in `docs/design.md`; and `docs/github-facts.md` records how `--cache` behaves in Claude Code and on claude.ai. A test with a stand-in `gh` covers the wait.
+**Done when** a claude.ai chat has run the same search twice with `gh api -i --cache 1h` and `docs/github-facts.md` records whether the second answer kept the first's `Date` and left `search.remaining` unchanged.
 
 ## Later
 

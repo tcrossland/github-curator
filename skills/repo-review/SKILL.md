@@ -340,9 +340,76 @@ print(json.dumps({'commits': len(authored), 'user': own, 'others': others}, inde
 
 Find up to five popular repos that do much the same thing, for any draft whose subject is clear (private repos and pasted drafts included). Like the outcomes, they get no pass or fail.
 
-1. Search by the repo's most specific topics, two at a time: `gh api 'search/repositories?q=topic:A+topic:B&sort=stars&per_page=10'`. Skip generic topics such as a language name. When the repo has no specific topics, skip this search: never make topics up.
-2. Then search by the words that say what it does, from the description or the README's opening: `gh api 'search/repositories?q=WORD+WORD+in:name,description,topics&sort=stars&per_page=10'`.
-3. Read every description before keeping a result: in both kinds of search the most-starred results are often only loosely related. Keep those that do much the same job, leaving out the repo itself and its forks, and leaving out curated lists, course notes and collections unless this repo is one. Order them most-starred first. Record each one's `full_name`, `html_url`, `stargazers_count`, `created_at` and `pushed_at` (dates only), `archived`, `description` and `topics`, and read its README opening. The search item holds every one of these fields, so call nothing under `repos/` for a similar repo: on claude.ai any repo that isn't attached is refused there with HTTP 403. Its README comes from the clone below.
+1. Search by the repo's most specific topics, two at a time, with the query `topic:A+topic:B`. Skip generic topics such as a language name. When the repo has no specific topics, skip this search: never make topics up.
+2. Then search by the words that say what it does, from the description or the README's opening, with the query `WORD+WORD+in:name,description,topics`.
+
+Run every search with the script below, in the working folder's shell, one query to an argument: `python3 similar.py 'topic:A+topic:B' 'WORD+WORD+in:name,description,topics'`. It asks `search/repositories?q=QUERY&sort=stars&per_page=10` for each query in turn. When the minute's searches are used up it waits for the next minute, so give the command up to five minutes. It answers a search asked in the last 24 hours from `gh`'s cache. For each query it prints a line starting `==` that says whether the answer came from GitHub or the cache, or why the search was refused, then one line per result. Its last line gives the number of searches that went to GitHub and the date of the oldest answer.
+```python
+import email.utils, json, subprocess, sys, time
+
+def wait(until):
+    time.sleep(min(max(until - time.time(), 0) + 2, 62))
+
+def search_left():
+    p = subprocess.run(['gh', 'api', 'rate_limit', '--jq', '.resources.search | "\\(.remaining) \\(.reset)"'], capture_output=True, text=True)
+    try:
+        left, reset = (int(x) for x in p.stdout.split())
+        return left, reset
+    except ValueError:
+        return None, None
+
+def ask(q, ttl):
+    left, reset = search_left()
+    if left == 0:
+        wait(reset)
+    started = time.time()
+    p = subprocess.run(['gh', 'api', '-i', '--cache', ttl, f'search/repositories?q={q}&sort=stars&per_page=10'], capture_output=True, text=True)
+    head, _, body = p.stdout.replace('\r\n', '\n').partition('\n\n')
+    lines = head.split('\n')
+    code = lines[0].split()[1] if len(lines[0].split()) > 1 else ''
+    hdr = {k.strip().lower(): v.strip() for k, _, v in (l.partition(':') for l in lines[1:])}
+    try:
+        date = email.utils.parsedate_to_datetime(hdr['date'])
+    except (KeyError, TypeError, ValueError):
+        date = None
+    return {'status': int(code) if code.isdigit() else 0, 'hdr': hdr, 'body': body, 'date': date,
+            'error': (p.stderr.strip().splitlines() or ['no answer'])[0],
+            'cached': date is not None and date.timestamp() < started - 5}
+
+made, from_cache, dates = 0, 0, []
+for q in sys.argv[1:]:
+    r = ask(q, '24h')
+    if r['status'] != 200 and r['cached']:
+        r = ask(q, '2s')
+    if r['status'] in (403, 429) and ('retry-after' in r['hdr'] or r['hdr'].get('x-ratelimit-remaining') == '0'):
+        made += 1
+        ra = r['hdr'].get('retry-after', '')
+        wait(time.time() + int(ra) if ra.isdigit() else int(r['hdr'].get('x-ratelimit-reset', '0')))
+        r = ask(q, '2s')
+    if r['cached']:
+        from_cache += 1
+    elif r['status']:
+        made += 1
+    try:
+        data = json.loads(r['body'])
+        items = data['items'] if r['status'] == 200 else None
+    except (ValueError, KeyError, TypeError):
+        data, items = None, None
+    if items is None:
+        why = data.get('message') if isinstance(data, dict) and data.get('message') else 'unreadable answer' if r['status'] == 200 else r['error']
+        print(f"== {q}\trefused: HTTP {r['status'] or '?'} {why}", flush=True)
+        continue
+    day = r['date'].strftime('%Y-%m-%d') if r['date'] else ''
+    dates += [day] if day else []
+    print(f"== {q}\t{'cache' if r['cached'] else 'GitHub'} {day}\t{len(items)} of {data.get('total_count', '?')}", flush=True)
+    for i in items:
+        print('\t'.join([i['full_name'], i['html_url'], str(i['stargazers_count']), i['created_at'][:10], i['pushed_at'][:10],
+                         'archived' if i['archived'] else '', ','.join(i.get('topics') or []), ' '.join((i['description'] or '').split())]), flush=True)
+print(f"searches to GitHub: {made}, from the cache: {from_cache}, oldest answer: {min(dates) if dates else 'none'}", flush=True)
+```
+Each result line holds, separated by tabs, `full_name`, `html_url`, `stargazers_count`, `created_at` and `pushed_at` (dates only), `archived` (empty when not), `topics` (comma-separated) and `description`.
+
+3. Read every description before keeping a result: in both kinds of search the most-starred results are often only loosely related. Keep those that do much the same job, leaving out the repo itself and its forks, and leaving out curated lists, course notes and collections unless this repo is one. Order them most-starred first. Record each one's fields from its result line, and read its README opening. The search item holds every one of these fields, so call nothing under `repos/` for a similar repo: on claude.ai any repo that isn't attached is refused there with HTTP 403. Its README comes from the clone below.
 4. Add any project the README itself names as related or as an alternative, with its link, even when it isn't on GitHub. GitHub search can't find tools hosted elsewhere.
 
 **A README's opening**, here and in triage, comes from a clone that checks out the README and nothing else, in the working folder, not from the API or WebFetch. A public repo needs no attaching for it on claude.ai:
@@ -354,7 +421,7 @@ d="readmes/OWNER--REPO" && { [ -d "$d" ] || { git clone -q --depth 1 --filter=bl
 ```
 It prints the README's path and its first 20 lines, or `no README`. A private repo needs attaching first on claude.ai.
 
-The search API has a tighter rate limit than the rest; if a search is refused, say so in the panel's `note` and use what was found.
+When the script reports a search refused, say so in the panel's `note`, with the reason it printed, and use what the other searches found. Give the `Similar repos` timing row's `searches` as its count of searches to GitHub: one answered from the cache made no request. Give the panel's `asOf` as its oldest answer's date, since an answer from the cache, with its stars and push dates, can be a day old; with no answer, give today's.
 
 **How each relates.** The user doesn't maintain these repos, so don't judge them: answer, for each, how it bears on the repo under review, from its search result, its README opening and this repo's own files as Step 1 read them. Make no other request.
 - **Overlap**: `same` (the same job), `partial` (part of it, or more besides) or `adjacent` (a neighbouring job). Keep an `adjacent` one only when this repo's README names it.
